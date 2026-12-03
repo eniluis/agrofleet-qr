@@ -19,6 +19,7 @@ import {
   toggleRealCamera,
   handleCreateTractor,
   renderQRVisualCard,
+  closeQRVisualCard,
   downloadQRLabelPNG,
   printQRInPWA,
   shareQRLabelPWA,
@@ -219,13 +220,11 @@ function toggleNetworkMode() {
 }
 
 // ==================== SERVICE WORKER E INSTALACIÓN PWA ====================
-// ==================== SERVICE WORKER E INSTALACIÓN PWA ====================
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("./sw.js", { updateViaCache: "none" })
       .then((reg) => {
-        // Buscar actualizaciones cada vez que el usuario vuelve a abrir la app
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") {
             reg.update().catch(() => {});
@@ -234,7 +233,6 @@ if ("serviceWorker" in navigator) {
       })
       .catch(() => {});
 
-    // Si un nuevo SW toma el control tras un git push, recargar para aplicar los cambios
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (refreshing) return;
@@ -279,6 +277,7 @@ Object.assign(window, {
   toggleRealCamera,
   handleCreateTractor: (e) => handleCreateTractor(e, syncAllFromSupabase),
   renderQRVisualCard,
+  closeQRVisualCard,
   downloadQRLabelPNG,
   printQRInPWA,
   shareQRLabelPWA,
@@ -367,7 +366,6 @@ window.addEventListener("DOMContentLoaded", async () => {
       if (state.isOnline) await syncAllFromSupabase(false);
     }
   } else if (state.incomingAgroPlanData) {
-    // Auto-acceso directo cuando se abre desde AgroPlan sin sesión previa en el navegador
     const bridgeUser = {
       id_usuario: "supervisor_agroplan",
       nombre: "Supervisor AgroPlan",

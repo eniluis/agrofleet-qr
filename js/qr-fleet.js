@@ -481,6 +481,13 @@ export function renderQRVisualCard(tractor) {
   wrapper.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+export function closeQRVisualCard() {
+  const wrapper = document.getElementById("generated-qr-wrapper");
+  const box = document.getElementById("qrcode-canvas-box");
+  if (wrapper) wrapper.classList.add("hidden");
+  if (box) box.innerHTML = "";
+}
+
 function buildQRLabelCanvas() {
   const qrCanvas = document.querySelector("#qrcode-canvas-box canvas");
   if (!qrCanvas) return null;
