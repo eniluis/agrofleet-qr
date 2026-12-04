@@ -882,11 +882,13 @@ export function renderHistoryScreen() {
             HIDRAULICO: "bg-sky-600 text-white",
             MOTOR: "bg-amber-700 text-white",
             TRANSMISION: "bg-indigo-700 text-white",
+            ANTICONGELANTE: "bg-teal-600 text-white",
           };
           const labelMap = {
             HIDRAULICO: "💧 Hidráulico",
             MOTOR: "🛢️ Motor",
             TRANSMISION: "⚙️ Transmisión",
+            ANTICONGELANTE: "❄️ Anticongelante",
           };
 
           const adminOilControls =

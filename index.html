@@ -660,42 +660,55 @@
 
             <!-- TIPO DE ACEITE -->
             <div class="space-y-1.5">
-              <label
-                class="block text-xs font-extrabold uppercase tracking-wider text-stone-600"
-                >Tipo de Aceite *</label
-              >
-              <div class="grid grid-cols-3 gap-2">
+              <!-- TIPO DE ACEITE -->
+              <div class="space-y-2">
+                <label
+                  class="block text-xs font-extrabold uppercase tracking-wider text-stone-600"
+                  >Tipo de Aceite / Fluido *</label
+                >
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onclick="selectOilType('HIDRAULICO')"
+                    data-oil="HIDRAULICO"
+                    class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-950 font-extrabold text-[11px] transition shadow-xs text-center"
+                  >
+                    💧 Hidráulico
+                  </button>
+                  <button
+                    type="button"
+                    onclick="selectOilType('MOTOR')"
+                    data-oil="MOTOR"
+                    class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
+                  >
+                    🛢️ Motor
+                  </button>
+                  <button
+                    type="button"
+                    onclick="selectOilType('TRANSMISION')"
+                    data-oil="TRANSMISION"
+                    class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
+                  >
+                    ⚙️ Transmisión
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onclick="selectOilType('HIDRAULICO')"
-                  data-oil="HIDRAULICO"
-                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-950 font-extrabold text-[11px] transition shadow-xs text-center"
+                  onclick="selectOilType('ANTICONGELANTE')"
+                  data-oil="ANTICONGELANTE"
+                  class="oil-type-btn w-full py-3.5 px-4 rounded-2xl border-2 border-stone-200 bg-creamSand text-stone-700 font-extrabold text-sm transition text-center"
                 >
-                  💧 Hidráulico
+                  ❄️ Anticongelante
                 </button>
-                <button
-                  type="button"
-                  onclick="selectOilType('MOTOR')"
-                  data-oil="MOTOR"
-                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
+
+                <p
+                  id="oil-tractor-spec-hint"
+                  class="text-[11px] text-sky-800 bg-sky-50/80 border border-sky-200 rounded-lg px-2.5 py-1.5"
                 >
-                  🛢️ Motor
-                </button>
-                <button
-                  type="button"
-                  onclick="selectOilType('TRANSMISION')"
-                  data-oil="TRANSMISION"
-                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
-                >
-                  ⚙️ Transmisión
-                </button>
+                  Selecciona un tractor arriba para ver su capacidad.
+                </p>
               </div>
-              <p
-                id="oil-tractor-spec-hint"
-                class="text-[11px] text-sky-800 bg-sky-50/80 border border-sky-200 rounded-lg px-2.5 py-1.5"
-              >
-                Selecciona un tractor arriba para ver su capacidad.
-              </p>
             </div>
 
             <!-- LITROS DE ACEITE -->

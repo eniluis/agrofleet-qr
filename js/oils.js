@@ -28,6 +28,13 @@ const OIL_META = {
     typeField: "tipo_aceite_transmision",
     defaultSpec: "80W-90 / THF",
   },
+  ANTICONGELANTE: {
+    label: "❄️ Anticongelante",
+    short: "Anticongelante",
+    capField: "litros_anticongelante",
+    typeField: "tipo_anticongelante",
+    defaultSpec: "Refrigerante OAT / 50-50",
+  },
 };
 
 export function selectOilType(type) {
@@ -35,14 +42,23 @@ export function selectOilType(type) {
 
   document.querySelectorAll(".oil-type-btn").forEach((btn) => {
     const active = btn.dataset.oil === state.selectedOilType;
-    btn.className = active
-      ? "oil-type-btn py-2.5 px-2 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-950 font-extrabold text-[11px] transition shadow-xs text-center"
-      : "oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center";
+    const isFullWidth = btn.dataset.oil === "ANTICONGELANTE";
+
+    const sizeClasses = isFullWidth
+      ? "w-full py-3.5 px-4 rounded-2xl text-sm"
+      : "py-2.5 px-2 rounded-xl text-[11px]";
+
+    const colorClasses = active
+      ? "border-2 border-sky-600 bg-sky-50 text-sky-950 font-extrabold shadow-xs"
+      : isFullWidth
+        ? "border-2 border-stone-200 bg-creamSand text-stone-700 font-extrabold"
+        : "border-2 border-stone-200 bg-creamSand text-stone-700 font-bold";
+
+    btn.className = `oil-type-btn ${sizeClasses} ${colorClasses} transition text-center`;
   });
 
   updateOilTractorSpecHint();
 }
-
 export function updateOilTractorSpecHint() {
   const hintBox = document.getElementById("oil-tractor-spec-hint");
   if (!hintBox) return;
