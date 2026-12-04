@@ -1,68 +1,94 @@
 <!doctype html>
 <html lang="es">
-
-<head>
+  <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
     <meta name="theme-color" content="#1B4332" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <meta name="apple-mobile-web-app-title" content="AgroFleet QR" />
     <title>AgroFleet QR · Control Multi-Rancho de Diésel y Mantenimiento</title>
 
     <link rel="manifest" href="manifest.json" />
-    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2316/2316674.png" />
+    <link
+      rel="apple-touch-icon"
+      href="https://cdn-icons-png.flaticon.com/512/2316/2316674.png"
+    />
     <link rel="stylesheet" href="css/styles.css" />
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ["Inter", "system-ui", "sans-serif"],
-                    },
-                    colors: {
-                        forest: "#1B4332",
-                        emeraldAgro: "#2D6A4F",
-                        harvestGold: "#C87D16",
-                        barnTerra: "#9A3412",
-                        creamSand: "#FAF8F5",
-                        sandCard: "#F3EFEA",
-                    },
-                },
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
             },
-        };
+            colors: {
+              forest: "#1B4332",
+              emeraldAgro: "#2D6A4F",
+              harvestGold: "#C87D16",
+              barnTerra: "#9A3412",
+              creamSand: "#FAF8F5",
+              sandCard: "#F3EFEA",
+            },
+          },
+        },
+      };
     </script>
-</head>
+  </head>
 
-<body class="min-h-screen flex justify-center items-start sm:py-4">
-    <div id="app-shell" class="w-full max-w-md min-h-screen sm:min-h-[850px] sm:rounded-[34px] sm:shadow-2xl sm:border-[8px] sm:border-[#1E2421] bg-creamSand flex flex-col overflow-hidden relative">
-        <!-- HEADER CORPORATIVO -->
-        <header class="bg-forest text-white px-4 pt-4 pb-3 shadow-md z-20">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-emeraldAgro border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
-                        <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+  <body class="min-h-screen flex justify-center items-start sm:py-4">
+    <div
+      id="app-shell"
+      class="w-full max-w-md min-h-screen sm:min-h-[850px] sm:rounded-[34px] sm:shadow-2xl sm:border-[8px] sm:border-[#1E2421] bg-creamSand flex flex-col overflow-hidden relative"
+    >
+      <!-- HEADER CORPORATIVO -->
+      <header class="bg-forest text-white px-4 pt-4 pb-3 shadow-md z-20">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div
+              class="w-9 h-9 rounded-xl bg-emeraldAgro border border-white/20 flex items-center justify-center shrink-0 shadow-inner"
+            >
+              <svg
+                class="w-5 h-5 text-amber-300"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                viewBox="0 0 24 24"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
                   d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10M12 7v10"
                 />
               </svg>
-                    </div>
-                    <div class="truncate">
-                        <div class="flex items-center gap-1.5">
-                            <h1 class="font-extrabold text-base tracking-tight leading-none">
-                                AgroFleet QR
-                            </h1>
-                            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emeraldAgro text-emerald-100 border border-emerald-400/30">LIVE DB</span
+            </div>
+            <div class="truncate">
+              <div class="flex items-center gap-1.5">
+                <h1
+                  class="font-extrabold text-base tracking-tight leading-none"
+                >
+                  AgroFleet QR
+                </h1>
+                <span
+                  class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emeraldAgro text-emerald-100 border border-emerald-400/30"
+                  >LIVE DB</span
                 >
               </div>
               <p
@@ -84,8 +110,11 @@
               id="network-dot"
               class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"
             ></span>
-                            <span id="network-text">EN LÍNEA</span>
-                            <span id="offline-badge" class="hidden ml-0.5 bg-amber-400 text-forest px-1.5 py-0.2 rounded-full text-[10px] font-extrabold">0</span
+            <span id="network-text">EN LÍNEA</span>
+            <span
+              id="offline-badge"
+              class="hidden ml-0.5 bg-amber-400 text-forest px-1.5 py-0.2 rounded-full text-[10px] font-extrabold"
+              >0</span
             >
           </button>
         </div>
@@ -220,31 +249,57 @@
               <span
                 class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5"
               >
-                <span class="w-2 h-2 rounded-full bg-amber-400"></span> Escanear Código QR del Tractor
-                            </span>
-                            <button id="btn-toggle-camera" type="button" onclick="toggleRealCamera()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emeraldAgro hover:bg-emerald-700 text-white transition">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span> Escanear
+                Código QR del Tractor
+              </span>
+              <button
+                id="btn-toggle-camera"
+                type="button"
+                onclick="toggleRealCamera()"
+                class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emeraldAgro hover:bg-emerald-700 text-white transition"
+              >
                 📷 Abrir Cámara
               </button>
-                        </div>
-                        <div id="real-camera-box" class="hidden mb-3 rounded-xl overflow-hidden bg-black border border-amber-400/60">
-                            <div id="qr-reader" class="w-full"></div>
-                            <p class="text-[11px] text-center text-stone-300 py-1.5 bg-stone-900">
-                                Enfoca la etiqueta QR del tractor
-                            </p>
-                        </div>
-                        <div id="simulated-qr-box" class="space-y-2">
-                            <div class="relative">
-                                <input id="input-quick-tractor-search" type="search" oninput="renderQuickTractors()" placeholder="🔍 Buscar unidad por código (45), modelo (5415) o rancho..." autocomplete="off" class="w-full bg-stone-900/90 border border-stone-600 focus:border-amber-400 focus:outline-none rounded-xl py-2 pl-3 pr-8 text-xs font-semibold text-white placeholder:text-stone-400"
-                                />
-                                <button id="btn-clear-quick-search" type="button" onclick="clearQuickTractorSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white text-xs font-bold px-1">
+            </div>
+            <div
+              id="real-camera-box"
+              class="hidden mb-3 rounded-xl overflow-hidden bg-black border border-amber-400/60"
+            >
+              <div id="qr-reader" class="w-full"></div>
+              <p
+                class="text-[11px] text-center text-stone-300 py-1.5 bg-stone-900"
+              >
+                Enfoca la etiqueta QR del tractor
+              </p>
+            </div>
+            <div id="simulated-qr-box" class="space-y-2">
+              <div class="relative">
+                <input
+                  id="input-quick-tractor-search"
+                  type="search"
+                  oninput="renderQuickTractors()"
+                  placeholder="🔍 Buscar unidad por código (45), modelo (5415) o rancho..."
+                  autocomplete="off"
+                  class="w-full bg-stone-900/90 border border-stone-600 focus:border-amber-400 focus:outline-none rounded-xl py-2 pl-3 pr-8 text-xs font-semibold text-white placeholder:text-stone-400"
+                />
+                <button
+                  id="btn-clear-quick-search"
+                  type="button"
+                  onclick="clearQuickTractorSearch()"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white text-xs font-bold px-1"
+                >
                   ✕
                 </button>
-                            </div>
-                            <p id="quick-tractors-hint" class="text-[11px] text-stone-300">
-                                Últimos 3 tractores (escribe arriba o usa 📷 Cámara):
-                            </p>
-                            <div id="quick-tractors-list" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
-                                <span class="text-xs text-amber-200">Cargando tractores...</span
+              </div>
+              <p id="quick-tractors-hint" class="text-[11px] text-stone-300">
+                Últimos 3 tractores (escribe arriba o usa 📷 Cámara):
+              </p>
+              <div
+                id="quick-tractors-list"
+                class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5"
+              >
+                <span class="text-xs text-amber-200"
+                  >Cargando tractores...</span
                 >
               </div>
             </div>
@@ -296,8 +351,10 @@
               class="hidden bg-amber-100 border border-amber-400 rounded-xl p-2.5 text-xs text-amber-950 flex items-start gap-2"
             >
               <span class="text-base leading-none">🚜</span>
-                                <div>
-                                    <strong class="block font-extrabold text-barnTerra uppercase text-[10px]">Préstamo / Carga Cruzada entre Ranchos</strong
+              <div>
+                <strong
+                  class="block font-extrabold text-barnTerra uppercase text-[10px]"
+                  >Préstamo / Carga Cruzada entre Ranchos</strong
                 >
                 <span
                   id="cross-ranch-text"
@@ -576,6 +633,190 @@
           </div>
         </section>
 
+        <!-- 3B. CARGAS DE ACEITE (HIDRÁULICO / MOTOR / TRANSMISIÓN) -->
+        <section id="screen-oils" class="hidden space-y-3.5">
+          <div
+            class="bg-white rounded-2xl p-4 border-2 border-sky-600 shadow-sm space-y-4"
+          >
+            <div
+              class="flex items-center justify-between border-b border-stone-100 pb-2"
+            >
+              <span
+                class="text-xs font-extrabold uppercase tracking-wider text-sky-700"
+                >Despacho / Relleno de Aceite</span
+              >
+              <div id="oil-ranch-selector-box" class="hidden">
+                <select
+                  id="select-oil-charge-ranch"
+                  class="bg-sky-50 border border-sky-600 rounded-lg px-2 py-1 text-xs font-bold text-forest"
+                >
+                  <option value="EDEN">Rancho: El Edén</option>
+                  <option value="MATANUZKA">Rancho: Matanuzka</option>
+                  <option value="ESPERANZA">Rancho: La Esperanza</option>
+                  <option value="ARADOS">Rancho: Arados</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- TIPO DE ACEITE -->
+            <div class="space-y-1.5">
+              <label
+                class="block text-xs font-extrabold uppercase tracking-wider text-stone-600"
+                >Tipo de Aceite *</label
+              >
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onclick="selectOilType('HIDRAULICO')"
+                  data-oil="HIDRAULICO"
+                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-sky-600 bg-sky-50 text-sky-950 font-extrabold text-[11px] transition shadow-xs text-center"
+                >
+                  💧 Hidráulico
+                </button>
+                <button
+                  type="button"
+                  onclick="selectOilType('MOTOR')"
+                  data-oil="MOTOR"
+                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
+                >
+                  🛢️ Motor
+                </button>
+                <button
+                  type="button"
+                  onclick="selectOilType('TRANSMISION')"
+                  data-oil="TRANSMISION"
+                  class="oil-type-btn py-2.5 px-2 rounded-xl border-2 border-stone-200 bg-creamSand text-stone-700 font-bold text-[11px] transition text-center"
+                >
+                  ⚙️ Transmisión
+                </button>
+              </div>
+              <p
+                id="oil-tractor-spec-hint"
+                class="text-[11px] text-sky-800 bg-sky-50/80 border border-sky-200 rounded-lg px-2.5 py-1.5"
+              >
+                Selecciona un tractor arriba para ver su capacidad.
+              </p>
+            </div>
+
+            <!-- LITROS DE ACEITE -->
+            <div>
+              <label
+                for="input-oil-liters"
+                class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-1.5"
+                >Litros Aplicados *</label
+              >
+              <div class="relative">
+                <input
+                  id="input-oil-liters"
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="500"
+                  inputmode="decimal"
+                  placeholder="0.0"
+                  class="w-full text-center text-3xl font-extrabold text-stone-900 bg-creamSand border-2 border-sky-600/50 focus:border-sky-600 focus:outline-none rounded-2xl py-3 px-4"
+                />
+                <span
+                  class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-extrabold text-sky-700"
+                  >LITROS</span
+                >
+              </div>
+              <div class="grid grid-cols-4 gap-2 mt-2">
+                <button
+                  type="button"
+                  onclick="setQuickOilLiters(5)"
+                  class="py-1.5 rounded-lg bg-sandCard hover:bg-sky-100 text-xs font-bold text-stone-700"
+                >
+                  5 L
+                </button>
+                <button
+                  type="button"
+                  onclick="setQuickOilLiters(10)"
+                  class="py-1.5 rounded-lg bg-sandCard hover:bg-sky-100 text-xs font-bold text-stone-700"
+                >
+                  10 L
+                </button>
+                <button
+                  type="button"
+                  onclick="setQuickOilLiters(19)"
+                  class="py-1.5 rounded-lg bg-sandCard hover:bg-sky-100 text-xs font-bold text-stone-700"
+                >
+                  19 L (Cub.)
+                </button>
+                <button
+                  type="button"
+                  onclick="setQuickOilLiters(20)"
+                  class="py-1.5 rounded-lg bg-sandCard hover:bg-sky-100 text-xs font-bold text-stone-700"
+                >
+                  20 L
+                </button>
+              </div>
+            </div>
+
+            <!-- MOTIVO DE LA CARGA -->
+            <div
+              class="bg-creamSand rounded-2xl p-3 border border-stone-200 space-y-2"
+            >
+              <label
+                for="select-oil-reason"
+                class="block text-xs font-extrabold uppercase tracking-wider text-forest"
+                >Motivo de la Carga *</label
+              >
+              <select
+                id="select-oil-reason"
+                onchange="toggleCustomOilReason()"
+                class="w-full bg-white border-2 border-stone-300 focus:border-sky-600 focus:outline-none rounded-xl py-2.5 px-3 text-xs font-bold text-stone-900"
+              >
+                <option value="Relleno preventivo antes de servicio">
+                  Relleno preventivo antes de servicio
+                </option>
+                <option value="Reposición por fuga / cambio de manguera">
+                  Reposición por fuga / cambio de manguera
+                </option>
+                <option value="Nivel bajo por uso de implemento hidráulico">
+                  Nivel bajo por uso de implemento hidráulico
+                </option>
+                <option value="Cambio completo fuera de programa">
+                  Cambio completo fuera de programa
+                </option>
+                <option value="OTRO">Otro motivo (escribir)...</option>
+              </select>
+
+              <input
+                id="input-custom-oil-reason"
+                type="text"
+                placeholder="Escribe el motivo específico..."
+                class="hidden w-full bg-white border border-sky-600 rounded-xl py-2 px-3 text-sm font-semibold text-stone-900"
+              />
+            </div>
+
+            <!-- HORÓMETRO OPCIONAL -->
+            <div>
+              <label
+                for="input-oil-horometer"
+                class="block text-xs font-bold text-stone-600 mb-1"
+                >Horómetro Actual (Opcional)</label
+              >
+              <input
+                id="input-oil-horometer"
+                type="number"
+                step="0.1"
+                inputmode="decimal"
+                placeholder="Ej. 4225.5"
+                class="w-full bg-creamSand border border-stone-300 focus:border-forest focus:outline-none rounded-xl py-2.5 px-3.5 text-sm font-bold text-stone-800"
+              />
+            </div>
+
+            <button
+              type="button"
+              onclick="openOilConfirmModal()"
+              class="w-full py-4 rounded-2xl bg-sky-700 hover:bg-sky-800 active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition"
+            >
+              REVISAR Y REGISTRAR ACEITE →
+            </button>
+          </div>
+        </section>
+
         <!-- 4. ALTA DE TRACTORES Y GENERADOR QR -->
         <section id="screen-tractors-qr" class="hidden space-y-4">
           <div
@@ -675,10 +916,7 @@
               class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-barnTerra px-2.5 py-0.5 rounded-full"
             >
               Etiqueta QR Lista para Pegar en Tractor
-            </span
-            id="generated-qr-wrapper" class="hidden bg-white rounded-2xl p-4
-            border-2 border-harvestGold shadow-md space-y-3 text-center" >
-           
+            </span>
 
             <div
               id="printable-qr-card"
@@ -1216,23 +1454,32 @@
                 <p class="text-[10px] font-semibold text-amber-900">
                   Al guardar se abrirá WhatsApp directo hacia
                   <strong>Compras Matanuzka</strong> con esta lista.
-                                    </p>
-                                </div>
-                            </div>
+                </p>
+              </div>
+            </div>
 
-                            <button id="btn-save-repair" type="button" onclick="submitRepairClosure()" class="w-full py-4 rounded-2xl bg-emeraldAgro hover:bg-forest active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition">
+            <button
+              id="btn-save-repair"
+              type="button"
+              onclick="submitRepairClosure()"
+              class="w-full py-4 rounded-2xl bg-emeraldAgro hover:bg-forest active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition"
+            >
               CONFIRMAR Y GUARDAR SERVICIO
             </button>
-                        </div>
-                        </section>
+          </div>
+        </section>
 
-                        <!-- 7. BITÁCORA E HISTORIAL -->
-                        <!-- 7. BITÁCORA E HISTORIAL -->
-                        <section id="screen-history" class="hidden space-y-4">
-                            <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <span id="history-area-tag" class="text-[11px] font-extrabold uppercase tracking-wider text-forest">Bitácora</span
+        <!-- 7. BITÁCORA E HISTORIAL -->
+        <section id="screen-history" class="hidden space-y-4">
+          <div
+            class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm space-y-3"
+          >
+            <div class="flex items-center justify-between">
+              <div>
+                <span
+                  id="history-area-tag"
+                  class="text-[11px] font-extrabold uppercase tracking-wider text-forest"
+                  >Bitácora</span
                 >
                 <h2
                   id="history-area-title"
@@ -1250,18 +1497,22 @@
               </button>
             </div>
 
-            <!-- FILTROS DE ADMINISTRADOR -->
+            <!-- FILTROS DE VISTA Y RANCHO -->
             <div
-              id="admin-history-filters"
+              id="history-view-filters"
               class="hidden space-y-2 pt-2 border-t border-stone-100"
             >
-              <div class="grid grid-cols-2 gap-2">
+              <div
+                class="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                id="history-filters-grid"
+              >
                 <select
                   id="filter-history-tab"
                   onchange="onHistoryFilterChange()"
                   class="bg-creamSand border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold text-stone-800"
                 >
                   <option value="DIESEL">Ver Cargas de Diésel</option>
+                  <option value="ACEITES">Ver Cargas de Aceite</option>
                   <option value="MNT">Ver Mantenimientos</option>
                   <option value="RENDIMIENTO">Ver Rendimiento (L/h)</option>
                 </select>
@@ -1415,7 +1666,8 @@
           >
             <div class="flex justify-between">
               <span class="text-stone-500 font-semibold">Tractor:</span>
-                                        <strong id="conf-fuel-tractor" class="text-forest font-extrabold">#TRC-001</strong
+              <strong id="conf-fuel-tractor" class="text-forest font-extrabold"
+                >#TRC-001</strong
               >
             </div>
             <div class="flex justify-between">
@@ -1764,6 +2016,102 @@
               class="py-3 px-3 rounded-xl bg-forest hover:bg-emeraldAgro text-white font-extrabold text-xs shadow-md"
             >
               💾 Guardar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 4: CONFIRMACIÓN PREVIA AL GUARDAR ACEITE -->
+      <div
+        id="modal-confirm-oil"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+      >
+        <div
+          class="bg-white w-full max-w-sm rounded-3xl p-5 border-2 border-sky-600 shadow-2xl space-y-4"
+        >
+          <div class="flex items-center gap-2.5 border-b border-stone-100 pb-3">
+            <div
+              class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl shrink-0"
+            >
+              🛢️
+            </div>
+            <div>
+              <span
+                class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700"
+                >Verifica antes de guardar</span
+              >
+              <h3 class="text-base font-extrabold text-forest leading-tight">
+                ¿Los datos de aceite son correctos?
+              </h3>
+            </div>
+          </div>
+
+          <div
+            class="bg-creamSand rounded-2xl p-3.5 border border-stone-200 space-y-2 text-xs"
+          >
+            <div class="flex justify-between">
+              <span class="text-stone-500 font-semibold">Tractor:</span>
+              <strong id="conf-oil-tractor" class="text-forest font-extrabold"
+                >#TRC-001</strong
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500 font-semibold">Tipo de Aceite:</span>
+              <strong id="conf-oil-type" class="text-sky-800 font-extrabold"
+                >Hidráulico</strong
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500 font-semibold">Rancho:</span>
+              <strong id="conf-oil-rancho" class="text-stone-800 font-bold"
+                >El Edén</strong
+              >
+            </div>
+            <div
+              class="flex justify-between items-center pt-1 border-t border-stone-200"
+            >
+              <span class="text-stone-500 font-semibold"
+                >Litros a registrar:</span
+              >
+              <strong
+                id="conf-oil-liters"
+                class="text-lg font-black text-sky-700"
+                >0.0 L</strong
+              >
+            </div>
+            <div class="pt-1 border-t border-stone-200">
+              <span class="block text-stone-500 font-semibold mb-0.5"
+                >Motivo:</span
+              >
+              <strong
+                id="conf-oil-reason"
+                class="text-forest font-bold block leading-snug"
+                >—</strong
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-stone-500 font-semibold">Horómetro:</span>
+              <strong id="conf-oil-horo" class="text-stone-700 font-bold"
+                >No registrado</strong
+              >
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onclick="closeOilConfirmModal()"
+              class="py-3 px-3 rounded-xl bg-sandCard hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-300"
+            >
+              ✏️ Corregir
+            </button>
+            <button
+              id="btn-confirm-oil-final"
+              type="button"
+              onclick="confirmAndSaveOilLoad()"
+              class="py-3 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs shadow-md"
+            >
+              ✔ Sí, Guardar
             </button>
           </div>
         </div>

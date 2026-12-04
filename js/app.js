@@ -28,6 +28,7 @@ import {
   setCatalogRanchFilter,
   clearCatalogTractorSearch,
   openAdminEditTractor,
+  toggleShowAllCatalogUnits,
   closeAdminEditTractorModal,
   saveAdminTractorEdit,
   adminDeleteTractor,
@@ -42,6 +43,14 @@ import {
   closeFuelConfirmModal,
   confirmAndSaveFuelLoad,
 } from "./diesel.js";
+import {
+  selectOilType,
+  setQuickOilLiters,
+  toggleCustomOilReason,
+  openOilConfirmModal,
+  closeOilConfirmModal,
+  confirmAndSaveOilLoad,
+} from "./oils.js";
 import {
   selectFaultArea,
   setPriority,
@@ -63,6 +72,8 @@ import {
   setHistoryQuickRange,
   onHistoryDateChange,
   onHistoryFilterChange,
+  clearHistoryTractorFilter,
+  inspectSingleTractorEfficiency,
   loadMoreHistoryRecords,
   showAllHistoryRecords,
   resetHistoryPagination,
@@ -72,6 +83,7 @@ import {
   saveAdminRecordEdit,
   adminDeleteFuel,
   adminDeleteMnt,
+  adminDeleteOil,
   exportDataCSV,
 } from "./history.js";
 
@@ -160,15 +172,17 @@ export function applyIncomingAgroPlanParams() {
 export async function syncAllFromSupabase(notify = false) {
   if (!state.isOnline) return;
   try {
-    const [tractors, fuels, tickets, evidences] = await Promise.all([
+    const [tractors, fuels, oils, tickets, evidences] = await Promise.all([
       sbFetch("tractores?order=fecha_alta.desc"),
       sbFetch("cargas_diesel?order=fecha_hora.desc&limit=150"),
+      sbFetch("cargas_aceite?order=fecha_hora.desc&limit=150").catch(() => []),
       sbFetch("servicios_mantenimiento?order=fecha_solicitud.desc&limit=150"),
       sbFetch("evidencias_servicio?order=fecha_subida.desc&limit=300"),
     ]);
 
     state.dbTractors = tractors || [];
     state.dbFuelLogs = fuels || [];
+    state.dbOilLogs = oils || [];
     state.dbTickets = tickets || [];
     state.dbEvidences = evidences || [];
 
@@ -281,6 +295,7 @@ Object.assign(window, {
   downloadQRLabelPNG,
   printQRInPWA,
   shareQRLabelPWA,
+  toggleShowAllCatalogUnits,
   printTractorFromCatalog,
   renderTractorsCatalog,
   setCatalogRanchFilter,
@@ -297,6 +312,12 @@ Object.assign(window, {
   openFuelConfirmModal,
   closeFuelConfirmModal,
   confirmAndSaveFuelLoad: () => confirmAndSaveFuelLoad(syncAllFromSupabase),
+  selectOilType,
+  setQuickOilLiters,
+  toggleCustomOilReason,
+  openOilConfirmModal,
+  closeOilConfirmModal,
+  confirmAndSaveOilLoad: () => confirmAndSaveOilLoad(syncAllFromSupabase),
   selectFaultArea,
   setPriority,
   handlePhotoUpload,
@@ -317,10 +338,13 @@ Object.assign(window, {
   saveAdminRecordEdit: () => saveAdminRecordEdit(syncAllFromSupabase),
   adminDeleteFuel: (id) => adminDeleteFuel(id, syncAllFromSupabase),
   adminDeleteMnt: (id) => adminDeleteMnt(id, syncAllFromSupabase),
+  adminDeleteOil: (id) => adminDeleteOil(id, syncAllFromSupabase),
   exportDataCSV,
   setHistoryQuickRange,
   onHistoryDateChange,
   onHistoryFilterChange,
+  clearHistoryTractorFilter,
+  inspectSingleTractorEfficiency,
   loadMoreHistoryRecords,
   showAllHistoryRecords,
   resetHistoryPagination,

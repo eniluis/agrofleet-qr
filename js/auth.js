@@ -6,6 +6,7 @@ import {
   renderTractorsCatalog,
 } from "./qr-fleet.js";
 import { renderFilteredActivities, updateCrossRanchBanner } from "./diesel.js";
+import { selectOilType, updateOilTractorSpecHint } from "./oils.js";
 import {
   selectFaultArea,
   renderDraftPhotos,
@@ -108,6 +109,7 @@ export function buildRoleNavigation(rol) {
   if (rol === "ADMIN") {
     items = [
       { id: "diesel", label: "Diésel", icon: "⛽" },
+      { id: "oils", label: "Aceites", icon: "🛢️" },
       { id: "tractors-qr", label: "Alta/QR", icon: "🏁" },
       { id: "report-fault", label: "Falla", icon: "⚠️" },
       { id: "workshop", label: "Taller", icon: "🔧" },
@@ -115,9 +117,10 @@ export function buildRoleNavigation(rol) {
     ];
   } else if (rol === "DIESEL") {
     items = [
-      { id: "diesel", label: "Cargar Diésel", icon: "⛽" },
-      { id: "tractors-qr", label: "Alta Tractor/QR", icon: "🏁" },
-      { id: "history", label: "Bitácora Rancho", icon: "📋" },
+      { id: "diesel", label: "Diésel", icon: "⛽" },
+      { id: "oils", label: "Aceites", icon: "🛢️" },
+      { id: "tractors-qr", label: "Alta/QR", icon: "🏁" },
+      { id: "history", label: "Bitácora", icon: "📋" },
     ];
   } else if (rol === "SOLICITANTE_MNT") {
     items = [
@@ -126,8 +129,9 @@ export function buildRoleNavigation(rol) {
     ];
   } else if (rol === "TECNICO_MNT") {
     items = [
-      { id: "workshop", label: "Bandeja Taller", icon: "🔧" },
-      { id: "history", label: "Historial Taller", icon: "📋" },
+      { id: "oils", label: "Aceites", icon: "🛢️" },
+      { id: "workshop", label: "Taller", icon: "🔧" },
+      { id: "history", label: "Historial", icon: "📋" },
     ];
   }
 
@@ -135,7 +139,7 @@ export function buildRoleNavigation(rol) {
     .map(
       (it) => `
     <button type="button" onclick="switchScreen('${it.id}')" id="nav-${it.id}"
-      class="nav-item-btn flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-stone-500 font-semibold text-[10px] transition">
+      class="nav-item-btn flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl text-stone-500 font-semibold text-[10px] transition min-w-0">
       <span class="text-base leading-none mb-0.5">${it.icon}</span>
       <span class="truncate max-w-full">${it.label}</span>
     </button>
@@ -165,10 +169,17 @@ export function switchScreen(screenName) {
     screenName = "login";
   } else if (state.currentUser) {
     const allowedByRole = {
-      ADMIN: ["diesel", "tractors-qr", "report-fault", "workshop", "history"],
-      DIESEL: ["diesel", "tractors-qr", "history"],
+      ADMIN: [
+        "diesel",
+        "oils",
+        "tractors-qr",
+        "report-fault",
+        "workshop",
+        "history",
+      ],
+      DIESEL: ["diesel", "oils", "tractors-qr", "history"],
       SOLICITANTE_MNT: ["report-fault", "history"],
-      TECNICO_MNT: ["workshop", "history"],
+      TECNICO_MNT: ["oils", "workshop", "history"],
     };
     if (!allowedByRole[state.currentUser.rol].includes(screenName)) {
       showToast("Acceso denegado para tu rol.", "error");
@@ -179,11 +190,15 @@ export function switchScreen(screenName) {
   [
     "screen-login",
     "screen-diesel",
+    "screen-oils",
     "screen-tractors-qr",
     "screen-report-fault",
     "screen-workshop",
     "screen-history",
-  ].forEach((id) => document.getElementById(id).classList.add("hidden"));
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  });
 
   document.getElementById("qr-scanner-module").classList.add("hidden");
 
@@ -212,6 +227,18 @@ export function switchScreen(screenName) {
     renderQuickTractors();
     renderFilteredActivities();
     updateCrossRanchBanner();
+  } else if (screenName === "oils") {
+    document.getElementById("qr-scanner-module").classList.remove("hidden");
+    document.getElementById("screen-oils").classList.remove("hidden");
+    const canChooseRanch =
+      state.currentUser.rol === "ADMIN" ||
+      state.currentUser.rol === "TECNICO_MNT" ||
+      (state.currentUser.rol === "DIESEL" && !state.currentUser.id_rancho);
+    const ranchBox = document.getElementById("oil-ranch-selector-box");
+    if (ranchBox) ranchBox.classList.toggle("hidden", !canChooseRanch);
+    renderQuickTractors();
+    selectOilType(state.selectedOilType || "HIDRAULICO");
+    updateOilTractorSpecHint();
   } else if (screenName === "tractors-qr") {
     document.getElementById("screen-tractors-qr").classList.remove("hidden");
     if (state.currentUser.id_rancho) {
@@ -234,9 +261,39 @@ export function switchScreen(screenName) {
     renderRole3TicketList();
   } else if (screenName === "history") {
     document.getElementById("screen-history").classList.remove("hidden");
-    document
-      .getElementById("admin-history-filters")
-      .classList.toggle("hidden", state.currentUser.rol !== "ADMIN");
+
+    const viewFilters = document.getElementById("history-view-filters");
+    const tabSel = document.getElementById("filter-history-tab");
+    const ranchSel = document.getElementById("filter-history-ranch");
+    const rol = state.currentUser.rol;
+
+    if (rol === "ADMIN") {
+      viewFilters.classList.remove("hidden");
+      ranchSel.classList.remove("hidden");
+      tabSel.innerHTML = `
+        <option value="DIESEL">Ver Cargas de Diésel</option>
+        <option value="ACEITES">Ver Cargas de Aceite</option>
+        <option value="MNT">Ver Mantenimientos</option>
+        <option value="RENDIMIENTO">Ver Rendimiento (L/h)</option>
+      `;
+    } else if (rol === "DIESEL") {
+      viewFilters.classList.remove("hidden");
+      ranchSel.classList.add("hidden");
+      tabSel.innerHTML = `
+        <option value="DIESEL">Ver Mis Cargas de Diésel</option>
+        <option value="ACEITES">Ver Mis Cargas de Aceite</option>
+      `;
+    } else if (rol === "TECNICO_MNT") {
+      viewFilters.classList.remove("hidden");
+      ranchSel.classList.add("hidden");
+      tabSel.innerHTML = `
+        <option value="MNT">Ver Mantenimientos</option>
+        <option value="ACEITES">Ver Cargas de Aceite</option>
+      `;
+    } else {
+      viewFilters.classList.add("hidden");
+    }
+
     renderHistoryScreen();
   }
 }

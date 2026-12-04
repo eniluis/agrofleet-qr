@@ -6,11 +6,13 @@ import {
   handleAppError,
 } from "./api.js";
 import { updateCrossRanchBanner, applySmartTractorContext } from "./diesel.js";
+import { updateOilTractorSpecHint } from "./oils.js";
 
 let html5QrCodeInstance = null;
 let cameraActive = false;
 let editingTractorId = null;
 let catalogRanchFilter = "TODOS";
+let showAllCatalogUnits = false;
 
 function normalizeKey(str) {
   return (str || "").toUpperCase().replace(/[\s\-_.]+/g, "");
@@ -64,6 +66,11 @@ export function clearCatalogTractorSearch() {
     input.value = "";
     input.focus();
   }
+  renderTractorsCatalog();
+}
+
+export function toggleShowAllCatalogUnits(forceVal = null) {
+  showAllCatalogUnits = forceVal !== null ? forceVal : !showAllCatalogUnits;
   renderTractorsCatalog();
 }
 
@@ -302,6 +309,7 @@ export function selectTractor(tractorId, reRenderButtons = true) {
   updateCrossRanchBanner();
   applySmartTractorContext(tr.id_tractor);
   renderPreventiveSemaphores(tr.id_tractor);
+  updateOilTractorSpecHint();
 }
 
 export async function toggleRealCamera() {
@@ -597,9 +605,12 @@ export function renderTractorsCatalog() {
   });
 
   const isFiltered = catalogRanchFilter !== "TODOS" || query.length > 0;
+  const visibleTractors =
+    isFiltered || showAllCatalogUnits ? filtered : filtered.slice(0, 3);
+
   countEl.textContent = isFiltered
     ? `${filtered.length} de ${state.dbTractors.length} unidades`
-    : `${state.dbTractors.length} unidad${state.dbTractors.length === 1 ? "" : "es"}`;
+    : `Mostrando ${visibleTractors.length} de ${state.dbTractors.length}`;
 
   if (state.dbTractors.length === 0) {
     list.innerHTML = `<p class="text-xs text-stone-500 text-center py-3">Registra arriba tu primer tractor para generar su QR.</p>`;
@@ -611,7 +622,7 @@ export function renderTractorsCatalog() {
     return;
   }
 
-  list.innerHTML = filtered
+  const cardsHtml = visibleTractors
     .map((t) => {
       const adminBtns = isAdmin
         ? `
@@ -655,6 +666,18 @@ export function renderTractorsCatalog() {
     `;
     })
     .join("");
+
+  const footerBtn =
+    !isFiltered && filtered.length > 3
+      ? `
+      <button type="button" onclick="toggleShowAllCatalogUnits()"
+        class="w-full py-2 rounded-xl bg-sandCard hover:bg-stone-200 text-forest font-extrabold text-[11px] border border-stone-300 transition">
+        ${showAllCatalogUnits ? "▲ Mostrar solo las últimas 3 unidades" : `▼ Ver todas las unidades (${filtered.length})`}
+      </button>
+    `
+      : "";
+
+  list.innerHTML = cardsHtml + footerBtn;
 }
 
 export function openAdminEditTractor(idTractor) {

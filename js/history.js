@@ -474,14 +474,18 @@ export function renderHistoryScreen() {
   }
   const matchingIds = getMatchingTractorIds(tractorQuery);
 
+  const tabSel = document.getElementById("filter-history-tab");
   let mode = "DIESEL";
   let ranchFilter = "TODOS";
 
   if (isAdmin) {
-    mode = document.getElementById("filter-history-tab").value;
+    mode = tabSel ? tabSel.value : "DIESEL";
     ranchFilter = document.getElementById("filter-history-ranch").value;
   } else if (state.currentUser.rol === "DIESEL") {
-    mode = "DIESEL";
+    mode = tabSel && tabSel.value === "ACEITES" ? "ACEITES" : "DIESEL";
+    ranchFilter = state.currentUser.id_rancho || "TODOS";
+  } else if (state.currentUser.rol === "TECNICO_MNT") {
+    mode = tabSel && tabSel.value === "ACEITES" ? "ACEITES" : "MNT";
     ranchFilter = state.currentUser.id_rancho || "TODOS";
   } else {
     mode = "MNT";
@@ -798,6 +802,130 @@ export function renderHistoryScreen() {
         })
         .join("") +
       renderPaginationControls(logs.length, visibleLogs.length, "cargas");
+  } else if (mode === "ACEITES") {
+    // ==================== VISTA CARGAS DE ACEITE ====================
+    let oilLogs = state.dbOilLogs || [];
+    const isMobileOperator =
+      !isAdmin &&
+      (state.currentUser.rol === "DIESEL" ||
+        state.currentUser.rol === "TECNICO_MNT") &&
+      !state.currentUser.id_rancho;
+
+    if (isMobileOperator) {
+      areaTag.textContent = `Mis Registros · ${state.currentUser.nombre}`;
+      areaTitle.textContent = "Mis Cargas de Aceite";
+      oilLogs = oilLogs.filter(
+        (o) => o.id_usuario === state.currentUser.id_usuario,
+      );
+    } else {
+      areaTag.textContent =
+        ranchFilter === "TODOS"
+          ? "Control de Lubricantes · 4 Ranchos"
+          : `Almacén / Rancho: ${RANCH_NAMES[ranchFilter]}`;
+      areaTitle.textContent = tractorQuery
+        ? `Aceites: "${tractorQuery}"`
+        : "Bitácora de Cargas de Aceite";
+      if (ranchFilter !== "TODOS") {
+        oilLogs = oilLogs.filter((o) => o.id_rancho_carga === ranchFilter);
+      }
+    }
+
+    if (matchingIds !== null) {
+      oilLogs = oilLogs.filter((o) => matchingIds.has(o.id_tractor));
+    }
+    if (hasRange) {
+      oilLogs = oilLogs.filter((o) =>
+        matchesDateRangeLocal(o.fecha_hora, fromVal, toVal),
+      );
+    }
+
+    const totalOilL = oilLogs.reduce(
+      (acc, x) => acc + parseFloat(x.litros || 0),
+      0,
+    );
+    const hydL = oilLogs
+      .filter((o) => o.tipo_aceite === "HIDRAULICO")
+      .reduce((acc, x) => acc + parseFloat(x.litros || 0), 0);
+
+    kpiGrid.innerHTML = `
+      <div class="bg-sky-50 rounded-xl p-2.5">
+        <span class="block text-base font-extrabold text-sky-900">${totalOilL.toFixed(1)} L</span>
+        <span class="text-[10px] font-semibold text-stone-600">Total Aceites (${oilLogs.length})</span>
+      </div>
+      <div class="bg-amber-50 rounded-xl p-2.5">
+        <span class="block text-base font-extrabold text-harvestGold">${hydL.toFixed(1)} L</span>
+        <span class="text-[10px] font-semibold text-stone-600">Aceite Hidráulico</span>
+      </div>
+    `;
+
+    if (oilLogs.length === 0) {
+      listEl.innerHTML = `<p class="text-xs text-stone-500 text-center py-4">Sin registros de aceite para los filtros seleccionados.</p>`;
+      return;
+    }
+
+    const visibleOils = oilLogs.slice(0, historyVisibleLimit);
+
+    listEl.innerHTML =
+      visibleOils
+        .map((o) => {
+          const tr = (state.dbTractors || []).find(
+            (t) => t.id_tractor === o.id_tractor,
+          );
+          const dateStr = o.fecha_hora
+            ? new Date(o.fecha_hora).toLocaleString("es-MX", {
+                dateStyle: "short",
+                timeStyle: "short",
+              })
+            : "";
+
+          const badgeMap = {
+            HIDRAULICO: "bg-sky-600 text-white",
+            MOTOR: "bg-amber-700 text-white",
+            TRANSMISION: "bg-indigo-700 text-white",
+          };
+          const labelMap = {
+            HIDRAULICO: "💧 Hidráulico",
+            MOTOR: "🛢️ Motor",
+            TRANSMISION: "⚙️ Transmisión",
+          };
+
+          const adminOilControls =
+            isAdmin && o.id_carga_aceite !== "OFFLINE"
+              ? `
+        <div class="flex items-center justify-end gap-2 pt-2 mt-1.5 border-t border-stone-100">
+          <button type="button" onclick="adminDeleteOil(${o.id_carga_aceite})"
+            class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px] border border-red-200">
+            🗑️ Eliminar
+          </button>
+        </div>
+      `
+              : "";
+
+          return `
+        <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-forest text-white">#${o.id_tractor}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${badgeMap[o.tipo_aceite] || "bg-sky-600 text-white"}">${labelMap[o.tipo_aceite] || o.tipo_aceite}</span>
+              <span class="text-xs font-bold text-stone-800">${tr ? tr.modelo : ""}</span>
+            </div>
+            <strong class="text-base font-extrabold text-sky-800 shrink-0">${parseFloat(o.litros).toFixed(1)} L</strong>
+          </div>
+          <p class="text-xs font-semibold text-stone-700">Motivo: ${o.motivo}</p>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-500 pt-1 border-t border-stone-100">
+            <span>Rancho: <strong>${RANCH_NAMES[o.id_rancho_carga] || o.id_rancho_carga}</strong> ${o.horometro ? "· Horóm: " + o.horometro : ""}</span>
+            <span>${dateStr}</span>
+          </div>
+          ${adminOilControls}
+        </div>
+      `;
+        })
+        .join("") +
+      renderPaginationControls(
+        oilLogs.length,
+        visibleOils.length,
+        "cargas de aceite",
+      );
   } else {
     // ==================== VISTA MANTENIMIENTOS ====================
     areaTag.textContent =
@@ -1109,6 +1237,25 @@ export async function adminDeleteMnt(idServicio, syncFn) {
     showToast(`🗑️ Ticket #${idServicio} eliminado.`, "info");
   } catch (err) {
     handleAppError("Eliminación de ticket", err);
+  }
+}
+
+export async function adminDeleteOil(idCargaAceite, syncFn) {
+  if (!state.currentUser || state.currentUser.rol !== "ADMIN") return;
+  if (
+    !confirm(
+      `¿Seguro que deseas eliminar permanentemente el registro de aceite #${idCargaAceite}?`,
+    )
+  )
+    return;
+  try {
+    await sbFetch(`cargas_aceite?id_carga_aceite=eq.${idCargaAceite}`, {
+      method: "DELETE",
+    });
+    if (syncFn) await syncFn(false);
+    showToast(`🗑️ Registro de aceite #${idCargaAceite} eliminado.`, "info");
+  } catch (err) {
+    handleAppError("Eliminación de aceite", err);
   }
 }
 
