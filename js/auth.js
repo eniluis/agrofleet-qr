@@ -15,6 +15,31 @@ import {
 } from "./maintenance.js";
 import { renderHistoryScreen } from "./history.js";
 
+// Usuarios específicos con permiso adicional para reportar fallas
+const USUARIOS_AUTORIZADOS_FALLAS = [
+  "elvia",
+  "francisco",
+  "ing_francisco",
+  "ing.francisco",
+  "chuy",
+  "jesus",
+];
+
+function canUserReportFault(user) {
+  if (!user) return false;
+  if (user.rol === "ADMIN" || user.rol === "SOLICITANTE_MNT") return true;
+
+  // Permitir por campo opcional en BD (si decides agregarlo después) o por ID/nombre
+  if (user.puede_reportar_fallas === true) return true;
+
+  const idNorm = (user.id_usuario || "").toLowerCase().trim();
+  const nombreNorm = (user.nombre || "").toLowerCase().trim();
+
+  return USUARIOS_AUTORIZADOS_FALLAS.some(
+    (u) => idNorm.includes(u) || nombreNorm.includes(u),
+  );
+}
+
 export async function handleLoginSubmit(event, syncFn) {
   event.preventDefault();
   const idInput = document
@@ -82,7 +107,7 @@ export async function startUserSession(user, syncFn) {
       "px-2 py-0.5 rounded-md font-extrabold text-[10px] uppercase bg-emeraldAgro text-white shrink-0";
   }
 
-  buildRoleNavigation(user.rol);
+  buildRoleNavigation(user);
 
   if (state.incomingAgroPlanData && state.incomingAgroPlanData.screen) {
     switchScreen(state.incomingAgroPlanData.screen);
@@ -101,7 +126,13 @@ export async function startUserSession(user, syncFn) {
   showToast(`Bienvenido, ${user.nombre} (${ranchName}).`, "success");
 }
 
-export function buildRoleNavigation(rol) {
+export function buildRoleNavigation(userOrRol) {
+  const user =
+    typeof userOrRol === "string"
+      ? state.currentUser || { rol: userOrRol }
+      : userOrRol;
+  const rol = user.rol;
+
   const nav = document.getElementById("bottom-nav");
   nav.classList.remove("hidden");
 
@@ -119,9 +150,14 @@ export function buildRoleNavigation(rol) {
     items = [
       { id: "diesel", label: "Diésel", icon: "⛽" },
       { id: "oils", label: "Aceites", icon: "🛢️" },
+    ];
+    if (canUserReportFault(user)) {
+      items.push({ id: "report-fault", label: "Falla", icon: "⚠️" });
+    }
+    items.push(
       { id: "tractors-qr", label: "Alta/QR", icon: "🏁" },
       { id: "history", label: "Bitácora", icon: "📋" },
-    ];
+    );
   } else if (rol === "SOLICITANTE_MNT") {
     items = [
       { id: "report-fault", label: "Reportar Falla", icon: "⚠️" },
@@ -131,8 +167,11 @@ export function buildRoleNavigation(rol) {
     items = [
       { id: "oils", label: "Aceites", icon: "🛢️" },
       { id: "workshop", label: "Taller", icon: "🔧" },
-      { id: "history", label: "Historial", icon: "📋" },
     ];
+    if (canUserReportFault(user)) {
+      items.push({ id: "report-fault", label: "Falla", icon: "⚠️" });
+    }
+    items.push({ id: "history", label: "Historial", icon: "📋" });
   }
 
   nav.innerHTML = items
@@ -169,19 +208,18 @@ export function switchScreen(screenName) {
     screenName = "login";
   } else if (state.currentUser) {
     const allowedByRole = {
-      ADMIN: [
-        "diesel",
-        "oils",
-        "tractors-qr",
-        "report-fault",
-        "workshop",
-        "history",
-      ],
+      ADMIN: ["diesel", "oils", "tractors-qr", "report-fault", "workshop", "history"],
       DIESEL: ["diesel", "oils", "tractors-qr", "history"],
       SOLICITANTE_MNT: ["report-fault", "history"],
       TECNICO_MNT: ["oils", "workshop", "history"],
     };
-    if (!allowedByRole[state.currentUser.rol].includes(screenName)) {
+
+    const allowed = [...(allowedByRole[state.currentUser.rol] || [])];
+    if (canUserReportFault(state.currentUser) && !allowed.includes("report-fault")) {
+      allowed.push("report-fault");
+    }
+
+    if (!allowed.includes(screenName)) {
       showToast("Acceso denegado para tu rol.", "error");
       return;
     }
