@@ -23,6 +23,8 @@ const USUARIOS_AUTORIZADOS_FALLAS = [
   "ing.francisco",
   "chuy",
   "jesus",
+  "diesel_arados",
+  "eduardo",
 ];
 
 function canUserReportFault(user) {
