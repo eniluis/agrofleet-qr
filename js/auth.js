@@ -26,6 +26,7 @@ const USUARIOS_AUTORIZADOS_FALLAS = [
   "diesel_arados",
   "eduardo",
   "adrian",
+  "hector",
 ];
 
 function canUserReportFault(user) {
