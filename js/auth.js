@@ -14,6 +14,10 @@ import {
   renderRole3TicketList,
 } from "./maintenance.js";
 import { renderHistoryScreen } from "./history.js";
+import {
+  renderWorkerTasksScreen,
+  renderWorkerHistoryScreen,
+} from "./activities.js";
 
 // Usuarios específicos con permiso adicional para reportar fallas
 const USUARIOS_AUTORIZADOS_FALLAS = [
@@ -31,6 +35,7 @@ const USUARIOS_AUTORIZADOS_FALLAS = [
 
 function canUserReportFault(user) {
   if (!user) return false;
+  if (user.rol === "OPERATIVO_MNT") return false;
   if (user.rol === "ADMIN" || user.rol === "SOLICITANTE_MNT") return true;
 
   // Permitir por campo opcional en BD (si decides agregarlo después) o por ID/nombre
@@ -109,6 +114,10 @@ export async function startUserSession(user, syncFn) {
     badge.textContent = "TALLER";
     badge.className =
       "px-2 py-0.5 rounded-md font-extrabold text-[10px] uppercase bg-emeraldAgro text-white shrink-0";
+  } else if (user.rol === "OPERATIVO_MNT") {
+    badge.textContent = "OPERATIVO";
+    badge.className =
+      "px-2 py-0.5 rounded-md font-extrabold text-[10px] uppercase bg-sky-700 text-white shrink-0";
   }
 
   buildRoleNavigation(user);
@@ -121,6 +130,8 @@ export async function startUserSession(user, syncFn) {
     switchScreen("report-fault");
   } else if (user.rol === "TECNICO_MNT") {
     switchScreen("workshop");
+  } else if (user.rol === "OPERATIVO_MNT") {
+    switchScreen("worker-tasks");
   }
 
   if (syncFn) {
@@ -176,6 +187,11 @@ export function buildRoleNavigation(userOrRol) {
       items.push({ id: "report-fault", label: "Falla", icon: "⚠️" });
     }
     items.push({ id: "history", label: "Historial", icon: "📋" });
+  } else if (rol === "OPERATIVO_MNT") {
+    items = [
+      { id: "worker-tasks", label: "Mis Trabajos", icon: "🛠️" },
+      { id: "worker-history", label: "Terminados", icon: "📋" },
+    ];
   }
 
   nav.innerHTML = items
@@ -216,6 +232,7 @@ export function switchScreen(screenName) {
       DIESEL: ["diesel", "oils", "tractors-qr", "history"],
       SOLICITANTE_MNT: ["report-fault", "history"],
       TECNICO_MNT: ["oils", "workshop", "history"],
+      OPERATIVO_MNT: ["worker-tasks", "worker-history"],
     };
 
     const allowed = [...(allowedByRole[state.currentUser.rol] || [])];
@@ -237,6 +254,8 @@ export function switchScreen(screenName) {
     "screen-report-fault",
     "screen-workshop",
     "screen-history",
+    "screen-worker-tasks",
+    "screen-worker-history",
   ].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.add("hidden");
@@ -337,5 +356,11 @@ export function switchScreen(screenName) {
     }
 
     renderHistoryScreen();
+  } else if (screenName === "worker-tasks") {
+    document.getElementById("screen-worker-tasks").classList.remove("hidden");
+    renderWorkerTasksScreen();
+  } else if (screenName === "worker-history") {
+    document.getElementById("screen-worker-history").classList.remove("hidden");
+    renderWorkerHistoryScreen();
   }
 }

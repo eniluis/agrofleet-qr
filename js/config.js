@@ -258,6 +258,7 @@ export const state = {
   dbOilLogs: [],
   dbTickets: [],
   dbEvidences: [],
+  dbActivities: [],
   selectedTractorId: null,
   selectedAreaFilter: "TODAS",
   selectedOilType: "HIDRAULICO",

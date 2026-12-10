@@ -1,4 +1,4 @@
-const CACHE_NAME = "agrofleet-qr-v31";
+const CACHE_NAME = "agrofleet-qr-v32";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,11 +10,14 @@ const ASSETS = [
   "./js/auth.js",
   "./js/qr-fleet.js",
   "./js/diesel.js",
+  "./js/oils.js",
   "./js/maintenance.js",
   "./js/history.js",
+  "./js/activities.js",
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       for (const asset of ASSETS) {
@@ -30,7 +33,6 @@ self.addEventListener("install", (event) => {
       }
     }),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

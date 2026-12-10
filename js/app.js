@@ -86,6 +86,26 @@ import {
   adminDeleteOil,
   exportDataCSV,
 } from "./history.js";
+import {
+  openAssignActivityModal,
+  closeAssignActivityModal,
+  confirmAssignActivity,
+  openValidateActivityModal,
+  closeValidateActivityModal,
+  approveActivityClosure,
+  returnActivityToWorker,
+  renderWorkerTasksScreen,
+  renderWorkerHistoryScreen,
+  workerStartActivity,
+  openWorkerWaitModal,
+  closeWorkerWaitModal,
+  confirmWorkerWait,
+  openWorkerFinishModal,
+  closeWorkerFinishModal,
+  handleWorkerPhotoUpload,
+  removeWorkerDraftPhoto,
+  confirmWorkerFinish,
+} from "./activities.js";
 
 // ==================== RECEPCIÓN DE PARÁMETROS DESDE AGROPLAN ====================
 function normalizeRanchParam(rawRanch) {
@@ -172,19 +192,26 @@ export function applyIncomingAgroPlanParams() {
 export async function syncAllFromSupabase(notify = false) {
   if (!state.isOnline) return;
   try {
-    const [tractors, fuels, oils, tickets, evidences] = await Promise.all([
-      sbFetch("tractores?order=fecha_alta.desc"),
-      sbFetch("cargas_diesel?order=fecha_hora.desc&limit=150"),
-      sbFetch("cargas_aceite?order=fecha_hora.desc&limit=150").catch(() => []),
-      sbFetch("servicios_mantenimiento?order=fecha_solicitud.desc&limit=150"),
-      sbFetch("evidencias_servicio?order=fecha_subida.desc&limit=300"),
-    ]);
+    const [tractors, fuels, oils, tickets, evidences, activities] =
+      await Promise.all([
+        sbFetch("tractores?order=fecha_alta.desc"),
+        sbFetch("cargas_diesel?order=fecha_hora.desc&limit=150"),
+        sbFetch("cargas_aceite?order=fecha_hora.desc&limit=150").catch(
+          () => [],
+        ),
+        sbFetch("servicios_mantenimiento?order=fecha_solicitud.desc&limit=150"),
+        sbFetch("evidencias_servicio?order=fecha_subida.desc&limit=300"),
+        sbFetch(
+          "actividades_mantenimiento?order=fecha_asignacion.desc&limit=200",
+        ).catch(() => []),
+      ]);
 
     state.dbTractors = tractors || [];
     state.dbFuelLogs = fuels || [];
     state.dbOilLogs = oils || [];
     state.dbTickets = tickets || [];
     state.dbEvidences = evidences || [];
+    state.dbActivities = activities || [];
 
     if (!state.selectedTractorId && state.dbTractors.length > 0) {
       state.selectedTractorId = state.dbTractors[0].id_tractor;
@@ -195,6 +222,8 @@ export async function syncAllFromSupabase(notify = false) {
     if (state.currentUser) {
       renderRole2MyTickets();
       renderRole3TicketList();
+      renderWorkerTasksScreen();
+      renderWorkerHistoryScreen();
       if (
         !document.getElementById("screen-history").classList.contains("hidden")
       ) {
@@ -348,6 +377,22 @@ Object.assign(window, {
   loadMoreHistoryRecords,
   showAllHistoryRecords,
   resetHistoryPagination,
+  openAssignActivityModal,
+  closeAssignActivityModal,
+  confirmAssignActivity: () => confirmAssignActivity(syncAllFromSupabase),
+  openValidateActivityModal,
+  closeValidateActivityModal,
+  approveActivityClosure: () => approveActivityClosure(syncAllFromSupabase),
+  returnActivityToWorker: () => returnActivityToWorker(syncAllFromSupabase),
+  workerStartActivity: (id) => workerStartActivity(id, syncAllFromSupabase),
+  openWorkerWaitModal,
+  closeWorkerWaitModal,
+  confirmWorkerWait: () => confirmWorkerWait(syncAllFromSupabase),
+  openWorkerFinishModal,
+  closeWorkerFinishModal,
+  handleWorkerPhotoUpload,
+  removeWorkerDraftPhoto,
+  confirmWorkerFinish: () => confirmWorkerFinish(syncAllFromSupabase),
 });
 
 window.addEventListener("online", () => {

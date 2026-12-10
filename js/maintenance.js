@@ -12,6 +12,11 @@ import {
   handleAppError,
   uploadImageToSupabaseStorage,
 } from "./api.js";
+import {
+  canManageActivities,
+  getActivityForService,
+  renderRobertoValidationBanner,
+} from "./activities.js";
 
 let selectedPreventiveTags = new Set();
 let localFaultPriority = "URGENTE";
@@ -546,6 +551,8 @@ export function renderRole3TicketList() {
   const badge = document.getElementById("role3-open-badge");
   if (!list) return;
 
+  renderRobertoValidationBanner();
+
   const openTickets = (state.dbTickets || []).filter(
     (t) => t.estatus !== "FINALIZADO" && canTechnicianSeeTicket(t),
   );
@@ -557,11 +564,63 @@ export function renderRole3TicketList() {
     return;
   }
 
+  const canAssign = canManageActivities(state.currentUser);
+
   list.innerHTML = openTickets
     .map((t) => {
       const isUrg = t.prioridad === "URGENTE";
       const areaMeta = getAreaMeta(t.especialidad);
       const info = getTractorDisplayInfo(t.id_tractor, t.ubicacion_zona);
+      const act = getActivityForService(t.id_servicio);
+
+      let activityBlock = "";
+      let actionButtons = `
+        <button type="button" onclick="openTicketForRepair(${t.id_servicio})"
+          class="px-3 py-1.5 rounded-xl bg-emeraldAgro hover:bg-forest text-white font-extrabold text-xs transition shrink-0">
+          Atender / Cerrar →
+        </button>
+      `;
+
+      if (canAssign) {
+        if (!act) {
+          actionButtons = `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openAssignActivityModal(${t.id_servicio})"
+                class="px-2.5 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-[11px] transition">
+                👷 Asignar a Chuy
+              </button>
+              <button type="button" onclick="openTicketForRepair(${t.id_servicio})"
+                class="px-2.5 py-1.5 rounded-xl bg-emeraldAgro hover:bg-forest text-white font-extrabold text-[11px] transition">
+                Atender →
+              </button>
+            </div>
+          `;
+        } else if (
+          act.estatus === "EN_VALIDACION" ||
+          act.estatus === "TERMINADO"
+        ) {
+          activityBlock = `
+            <div class="bg-purple-50 border border-purple-300 rounded-xl p-2 text-[11px] text-purple-900 space-y-0.5">
+              <strong class="block font-extrabold">🔔 Chuy terminó esta actividad · Falta tu validación</strong>
+              <span>Nota: ${act.notas_ejecucion || "Sin nota"}</span>
+            </div>
+          `;
+          actionButtons = `
+            <button type="button" onclick="openValidateActivityModal(${act.id_actividad})"
+              class="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs transition shrink-0">
+              🔍 Revisar y Cerrar →
+            </button>
+          `;
+        } else {
+          activityBlock = `
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-2 text-[11px] text-sky-900 space-y-0.5">
+              <strong class="block font-extrabold">👷 Asignado a Chuy · Estatus: ${act.estatus}</strong>
+              <span>Instrucción: ${act.instrucciones}</span>
+              ${act.motivo_espera && act.estatus === "EN_ESPERA" ? `<span class="block text-barnTerra font-bold">⏳ Espera: ${act.motivo_espera}</span>` : ""}
+            </div>
+          `;
+        }
+      }
 
       return `
       <div class="bg-white rounded-2xl p-3.5 border ${isUrg ? "border-red-400" : "border-stone-200"} shadow-sm space-y-2 text-xs">
@@ -577,13 +636,11 @@ export function renderRole3TicketList() {
           ${info.subtitle ? `<span class="inline-block mt-0.5 text-[11px] font-bold px-2 py-0.5 rounded bg-sandCard text-stone-700">${info.subtitle}</span>` : ""}
         </div>
         <p class="text-stone-800 font-semibold">${t.descripcion_falla}</p>
+        ${activityBlock}
         ${t.trabajo_realizado ? `<p class="text-[11px] text-amber-900 bg-amber-50 p-2 rounded-lg font-semibold">⏳ ${t.trabajo_realizado}</p>` : ""}
         <div class="flex items-center justify-between text-[11px] text-stone-500 pt-1 border-t border-stone-100 gap-2">
           <span class="truncate">Rancho: ${RANCH_NAMES[t.id_rancho_reporte] || t.id_rancho_reporte}</span>
-          <button type="button" onclick="openTicketForRepair(${t.id_servicio})"
-            class="px-3 py-1.5 rounded-xl bg-emeraldAgro hover:bg-forest text-white font-extrabold text-xs transition shrink-0">
-            Atender / Cerrar →
-          </button>
+          ${actionButtons}
         </div>
       </div>
     `;

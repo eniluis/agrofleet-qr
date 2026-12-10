@@ -16,8 +16,8 @@
     <title>AgroFleet QR · Control Multi-Rancho de Diésel y Mantenimiento</title>
 
     <link rel="manifest" href="./manifest.json" />
-<link rel="icon" type="image/png" href="./img/icon-512.png" />
-<link rel="apple-touch-icon" href="./img/icon-512.png" />
+    <link rel="icon" type="image/png" href="./img/icon-512.png" />
+    <link rel="apple-touch-icon" href="./img/icon-512.png" />
     <link
       rel="apple-touch-icon"
       href="https://cdn-icons-png.flaticon.com/512/2316/2316674.png"
@@ -1281,6 +1281,9 @@
             </div>
           </div>
 
+          <!-- BANNER DE VALIDACIÓN PARA ROBERTO -->
+          <div id="roberto-validation-banner" class="hidden"></div>
+
           <div id="role3-tickets-list" class="space-y-2.5"></div>
 
           <div
@@ -1648,6 +1651,45 @@
 
           <!-- LISTA DE REGISTROS (7 EN 7) -->
           <div id="history-records-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- 8. PANTALLA OPERATIVA DE CHUY: MIS TRABAJOS -->
+        <section id="screen-worker-tasks" class="hidden space-y-3.5">
+          <div
+            class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex items-center justify-between"
+          >
+            <div>
+              <span
+                class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700"
+                >Módulo Operativo</span
+              >
+              <h2 class="text-base font-extrabold text-stone-900">
+                Mis Trabajos Asignados
+              </h2>
+            </div>
+            <span
+              id="worker-open-badge"
+              class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-900"
+              >0 activas</span
+            >
+          </div>
+          <div id="worker-tasks-list" class="space-y-3"></div>
+        </section>
+
+        <!-- 9. PANTALLA OPERATIVA DE CHUY: TERMINADOS -->
+        <section id="screen-worker-history" class="hidden space-y-3.5">
+          <div
+            class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm"
+          >
+            <span
+              class="text-[11px] font-extrabold uppercase tracking-wider text-emeraldAgro"
+              >Historial Operativo</span
+            >
+            <h2 class="text-base font-extrabold text-stone-900">
+              Trabajos Cerrados y Validados
+            </h2>
+          </div>
+          <div id="worker-history-list" class="space-y-2.5"></div>
         </section>
       </main>
 
@@ -2127,6 +2169,291 @@
               class="py-3 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs shadow-md"
             >
               ✔ Sí, Guardar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 5: ASIGNAR ACTIVIDAD A CHUY (ROBERTO) -->
+      <div
+        id="modal-assign-activity"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+      >
+        <div
+          class="bg-white w-full max-w-sm rounded-3xl p-5 border-2 border-sky-700 shadow-2xl space-y-3.5"
+        >
+          <div
+            class="flex items-center justify-between border-b border-stone-100 pb-2"
+          >
+            <div>
+              <span
+                id="assign-act-ticket-ref"
+                class="text-[10px] font-extrabold uppercase text-sky-700"
+                >Ticket</span
+              >
+              <h3 class="text-base font-extrabold text-forest">
+                Asignar Actividad
+              </h3>
+            </div>
+            <button
+              type="button"
+              onclick="closeAssignActivityModal()"
+              class="text-stone-400 font-bold px-2"
+            >
+              ✕
+            </button>
+          </div>
+          <p
+            id="assign-act-ticket-desc"
+            class="text-xs bg-creamSand p-2.5 rounded-xl border border-stone-200 text-stone-700 font-semibold"
+          ></p>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1"
+              >Trabajador asignado</label
+            >
+            <select
+              id="assign-act-worker"
+              class="w-full bg-creamSand border border-stone-300 rounded-xl py-2 px-3 text-xs font-bold text-stone-900"
+            ></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1"
+              >Instrucciones para el trabajo *</label
+            >
+            <textarea
+              id="assign-act-instructions"
+              rows="3"
+              placeholder="Ej. Revisar fuga en tubería del corral 4 y soldar soporte..."
+              class="w-full bg-creamSand border border-stone-300 rounded-xl p-2.5 text-xs font-semibold text-stone-900"
+            ></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onclick="closeAssignActivityModal()"
+              class="py-2.5 rounded-xl bg-sandCard text-stone-700 font-bold text-xs border border-stone-300"
+            >
+              Cancelar
+            </button>
+            <button
+              id="btn-confirm-assign-act"
+              type="button"
+              onclick="confirmAssignActivity()"
+              class="py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs"
+            >
+              👷 Confirmar Asignación
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 6: VALIDAR Y CERRAR ACTIVIDAD (ROBERTO) -->
+      <div
+        id="modal-validate-activity"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+      >
+        <div
+          class="bg-white w-full max-w-sm rounded-3xl p-5 border-2 border-purple-700 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto"
+        >
+          <div
+            class="flex items-center justify-between border-b border-stone-100 pb-2"
+          >
+            <div>
+              <span
+                class="text-[10px] font-extrabold uppercase text-purple-700"
+                >Validación de Mantenimiento</span
+              >
+              <h3
+                id="val-act-title"
+                class="text-base font-extrabold text-forest"
+              >
+                Actividad
+              </h3>
+            </div>
+            <button
+              type="button"
+              onclick="closeValidateActivityModal()"
+              class="text-stone-400 font-bold px-2"
+            >
+              ✕
+            </button>
+          </div>
+          <p id="val-act-meta" class="text-[11px] font-bold text-stone-600"></p>
+          <div
+            class="bg-creamSand rounded-xl p-2.5 border border-stone-200 text-xs space-y-1"
+          >
+            <strong class="block text-[10px] uppercase text-stone-500"
+              >Instrucciones dadas:</strong
+            >
+            <p
+              id="val-act-instructions"
+              class="font-semibold text-stone-800"
+            ></p>
+            <strong
+              class="block text-[10px] uppercase text-stone-500 pt-1 border-t border-stone-200"
+              >Reporte de Chuy:</strong
+            >
+            <p id="val-act-worker-notes" class="font-bold text-forest"></p>
+          </div>
+          <p
+            id="val-act-dates"
+            class="text-[10px] text-stone-500 font-semibold"
+          ></p>
+          <div id="val-act-photos-box" class="hidden space-y-1">
+            <span class="block text-[11px] font-bold text-stone-600"
+              >Evidencias fotográficas de Chuy:</span
+            >
+            <div
+              id="val-act-photos-row"
+              class="flex gap-2 overflow-x-auto no-scrollbar"
+            ></div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1"
+              >Observación de validación (obligatoria si devuelves)</label
+            >
+            <textarea
+              id="val-act-notes"
+              rows="2"
+              placeholder="Ej. Revisado y conforme / Falta ajustar abrazadera..."
+              class="w-full bg-creamSand border border-stone-300 rounded-xl p-2.5 text-xs font-semibold text-stone-900"
+            ></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onclick="returnActivityToWorker()"
+              class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-barnTerra font-extrabold text-xs border border-amber-300"
+            >
+              ↩ Regresar a Chuy
+            </button>
+            <button
+              id="btn-approve-act-closure"
+              type="button"
+              onclick="approveActivityClosure()"
+              class="py-2.5 rounded-xl bg-forest hover:bg-emeraldAgro text-white font-extrabold text-xs shadow-sm"
+            >
+              ✔ Autorizar Cierre
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 7: PONER EN ESPERA (CHUY) -->
+      <div
+        id="modal-worker-wait"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+      >
+        <div
+          class="bg-white w-full max-w-sm rounded-3xl p-5 border-2 border-harvestGold shadow-2xl space-y-3"
+        >
+          <div
+            class="flex items-center justify-between border-b border-stone-100 pb-2"
+          >
+            <h3 class="text-base font-extrabold text-barnTerra">
+              ⏳ Poner en Espera
+            </h3>
+            <button
+              type="button"
+              onclick="closeWorkerWaitModal()"
+              class="text-stone-400 font-bold px-2"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1"
+              >¿Qué material, herramienta o autorización falta? *</label
+            >
+            <textarea
+              id="worker-wait-reason"
+              rows="3"
+              placeholder="Ej. Falta electrodo 6013 y codo de 2 pulgadas..."
+              class="w-full bg-creamSand border border-stone-300 rounded-xl p-2.5 text-xs font-semibold text-stone-900"
+            ></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="closeWorkerWaitModal()"
+              class="py-2.5 rounded-xl bg-sandCard text-stone-700 font-bold text-xs border border-stone-300"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onclick="confirmWorkerWait()"
+              class="py-2.5 rounded-xl bg-harvestGold text-white font-extrabold text-xs"
+            >
+              Guardar Espera
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 8: MARCAR TERMINADO Y SUBIR FOTOS (CHUY) -->
+      <div
+        id="modal-worker-finish"
+        class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-4"
+      >
+        <div
+          class="bg-white w-full max-w-sm rounded-3xl p-5 border-2 border-emeraldAgro shadow-2xl space-y-3"
+        >
+          <div
+            class="flex items-center justify-between border-b border-stone-100 pb-2"
+          >
+            <div>
+              <span
+                class="text-[10px] font-extrabold uppercase text-emeraldAgro"
+                >Enviar a Roberto</span
+              >
+              <h3 class="text-base font-extrabold text-forest">
+                ✅ Marcar Trabajo Terminado
+              </h3>
+            </div>
+            <button
+              type="button"
+              onclick="closeWorkerFinishModal()"
+              class="text-stone-400 font-bold px-2"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1"
+              >Comentarios del trabajo realizado</label
+            >
+            <textarea
+              id="worker-finish-notes"
+              rows="2"
+              placeholder="Ej. Se cambió el cople y se probó sin fugas..."
+              class="w-full bg-creamSand border border-stone-300 rounded-xl p-2.5 text-xs font-semibold text-stone-900"
+            ></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1.5"
+              >Evidencia fotográfica</label
+            >
+            <div
+              id="worker-finish-photo-grid"
+              class="grid grid-cols-3 gap-2"
+            ></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onclick="closeWorkerFinishModal()"
+              class="py-2.5 rounded-xl bg-sandCard text-stone-700 font-bold text-xs border border-stone-300"
+            >
+              Cancelar
+            </button>
+            <button
+              id="btn-confirm-worker-finish"
+              type="button"
+              onclick="confirmWorkerFinish()"
+              class="py-2.5 rounded-xl bg-emeraldAgro hover:bg-forest text-white font-extrabold text-xs shadow-sm"
+            >
+              ✅ Enviar a Revisión
             </button>
           </div>
         </div>
