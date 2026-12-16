@@ -4,7 +4,7 @@ import { evaluatePreventiveStatus, renderPreventiveSemaphores } from './qr-fleet
 import { sendTicketWhatsAppAlert } from './maintenance.js';
 
 let isSavingFuel = false;
-
+let lastAppliedContextTractorId = null;
 function canChooseChargeRanch() {
     if (!state.currentUser) return false;
     return state.currentUser.rol === 'ADMIN' || (state.currentUser.rol === 'DIESEL' && !state.currentUser.id_rancho);
@@ -21,7 +21,7 @@ export function getTractorLastTelemetry(tractorId) {
     };
 }
 
-export function applySmartTractorContext(tractorId) {
+export function applySmartTractorContext(tractorId, forceActivityReset = false) {
     if (!tractorId) return;
     const { lastHorometer, lastActivity } = getTractorLastTelemetry(tractorId);
 
@@ -34,20 +34,33 @@ export function applySmartTractorContext(tractorId) {
         horoInput.placeholder = lastHorometer !== null ? `Mayor o igual a ${lastHorometer}` : 'Ej. 4225.5';
     }
 
-    const selAct = document.getElementById('select-activity');
-    if (selAct && lastActivity) {
-        setAreaFilter('TODAS');
-        const searchInput = document.getElementById('input-activity-search');
-        if (searchInput) searchInput.value = '';
+    // Solo precargar/limpiar actividad cuando cambia el tractor o tras guardar una carga
+    const tractorChanged = tractorId !== lastAppliedContextTractorId;
+    if (tractorChanged || forceActivityReset) {
+        lastAppliedContextTractorId = tractorId;
 
-        if (Array.from(selAct.options).some(o => o.value === lastActivity)) {
-            selAct.value = lastActivity;
-        } else {
-            selAct.value = 'OTRO';
-            const customInput = document.getElementById('input-custom-activity');
-            if (customInput) customInput.value = lastActivity;
+        const selAct = document.getElementById('select-activity');
+        const customInput = document.getElementById('input-custom-activity');
+        const searchInput = document.getElementById('input-activity-search');
+
+        if (selAct) {
+            if (searchInput) searchInput.value = '';
+            setAreaFilter('TODAS');
+
+            if (lastActivity) {
+                if (Array.from(selAct.options).some(o => o.value === lastActivity)) {
+                    selAct.value = lastActivity;
+                    if (customInput) customInput.value = '';
+                } else {
+                    selAct.value = 'OTRO';
+                    if (customInput) customInput.value = lastActivity;
+                }
+            } else {
+                selAct.selectedIndex = 0;
+                if (customInput) customInput.value = '';
+            }
+            toggleCustomActivity();
         }
-        toggleCustomActivity();
     }
 
     const urgentBox = document.getElementById('urgent-ticket-alert');
@@ -337,7 +350,7 @@ export async function confirmAndSaveFuelLoad(syncFn) {
         setAreaFilter('TODAS');
         document.getElementById('input-custom-activity').value = '';
         document.getElementById('input-custom-activity').classList.add('hidden');
-        applySmartTractorContext(state.selectedTractorId);
+        applySmartTractorContext(state.selectedTractorId, true);
     } catch (err) {
         handleAppError('Registro de diésel', err);
     } finally {
@@ -345,4 +358,5 @@ export async function confirmAndSaveFuelLoad(syncFn) {
         btn.disabled = false;
         btn.textContent = '✔ Sí, Guardar';
     }
+
 }
