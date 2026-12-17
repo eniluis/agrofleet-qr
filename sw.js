@@ -1,4 +1,4 @@
-const CACHE_NAME = "agrofleet-qr-v89";
+const CACHE_NAME = "agrofleet-qr-v86";
 const ASSETS = [
   "./",
   "./index.html",

@@ -197,6 +197,8 @@ export function sendTicketWhatsAppAlert({
   prioridad,
   descripcion,
   tipoOrigen = "REPORTE DE CAMPO",
+  serviciosPreventivos = null,
+  horometroActual = null,
 }) {
   const ranchoLabel = RANCH_NAMES[idRancho] || idRancho || "Sin especificar";
   const fechaHora = new Date().toLocaleString("es-MX", {
@@ -210,24 +212,59 @@ export function sendTicketWhatsAppAlert({
   );
   const info = getTractorDisplayInfo(idTractor, ubicacionZona);
 
-  const msg = [
-    `🚨 *ALERTA AGROFLEET QR · ORDEN ${prioridad}*`,
-    `• *Área:* ${area.label}`,
-    `• *Origen:* ${tipoOrigen}`,
-    info.whatsappLine,
-    `• *Ubicación:* ${ranchoLabel}`,
-    `• *Detalle:* ${descripcion}`,
-    `• *Hora:* ${fechaHora}`,
-    ``,
-    `_Favor de atender en bandeja de Taller AgroFleet._`,
-  ].join("\n");
+  const isPreventive =
+    Array.isArray(serviciosPreventivos) && serviciosPreventivos.length > 0;
+
+  let msg = "";
+  let bannerTitle = "Orden Urgente Registrada";
+
+  if (isPreventive) {
+    bannerTitle = "Servicio Preventivo Listo";
+    const horoTexto =
+      horometroActual !== null && horometroActual !== undefined
+        ? `${Number(horometroActual).toLocaleString("es-MX")} hrs`
+        : null;
+
+    const listaServicios = serviciosPreventivos.map((s) => `• ${s}`).join("\n");
+
+    msg = [
+      `🔧 *SERVICIO DE MANTENIMIENTO · ${prioridad}*`,
+      ``,
+      info.whatsappLine,
+      `• *Rancho:* ${ranchoLabel}`,
+      horoTexto ? `• *Horómetro actual:* ${horoTexto}` : null,
+      ``,
+      `*Trabajos que le tocan:*`,
+      listaServicios,
+      ``,
+      `• *Fecha:* ${fechaHora}`,
+      ``,
+      `_Cuando quede listo, márcalo en Taller AgroFleet._`,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+  } else {
+    msg = [
+      `🚨 *ALERTA AGROFLEET QR · ORDEN ${prioridad}*`,
+      `• *Área:* ${area.label}`,
+      `• *Origen:* ${tipoOrigen}`,
+      info.whatsappLine,
+      `• *Ubicación:* ${ranchoLabel}`,
+      `• *Detalle:* ${descripcion}`,
+      `• *Hora:* ${fechaHora}`,
+      ``,
+      `_Favor de atender en bandeja de Taller AgroFleet._`,
+    ].join("\n");
+  }
 
   const phone = (targetPhone || "").replace(/\D/g, "");
   const baseUrl = phone ? `https://wa.me/${phone}` : `https://wa.me/`;
   const url = `${baseUrl}?text=${encodeURIComponent(msg)}`;
 
-  showDirectWhatsAppBanner(url, targetName, "Orden Urgente Registrada");
-  showInlineFaultWhatsAppBox(url, targetName);
+  showDirectWhatsAppBanner(url, targetName, bannerTitle);
+  if (!isPreventive) {
+    showInlineFaultWhatsAppBox(url, targetName);
+  }
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
