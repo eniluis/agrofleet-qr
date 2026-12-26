@@ -20,12 +20,38 @@ const SERVICIO_DETALLE_MECANICO = {
   1000: "*1,000 hrs:* Cambio de aceite y filtro hidráulico, filtro de diésel secundario y filtro de aire",
 };
 
+const SERVICIO_DETALLE_PLANO = {
+  300: "300 hrs: Cambio de aceite y filtro de motor",
+  500: "500 hrs: Cambio de filtro de diésel primario y filtro de aire",
+  1000: "1,000 hrs: Cambio de aceite y filtro hidráulico, filtro de diésel secundario y filtro de aire",
+};
+
 function canChooseChargeRanch() {
   if (!state.currentUser) return false;
   return (
     state.currentUser.rol === "ADMIN" ||
     (state.currentUser.rol === "DIESEL" && !state.currentUser.id_rancho)
   );
+}
+
+function updateOperatorsDatalist() {
+  const dl = document.getElementById("operators-datalist");
+  if (!dl) return;
+
+  const uniqueOps = [
+    ...new Set(
+      (state.dbFuelLogs || [])
+        .map((l) => (l.operador || "").trim().replace(/\s+/g, " "))
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+
+  dl.innerHTML = "";
+  uniqueOps.forEach((name) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    dl.appendChild(opt);
+  });
 }
 
 export function getTractorLastTelemetry(tractorId) {
@@ -41,10 +67,16 @@ export function getTractorLastTelemetry(tractorId) {
   const lastLogWithAct = logs.find(
     (l) => l.actividad && l.actividad.trim() !== "",
   );
+  const lastLogWithOp = logs.find(
+    (l) => l.operador && l.operador.trim() !== "",
+  );
 
   return {
     lastHorometer: lastLogWithHoro ? parseFloat(lastLogWithHoro.horometro) : null,
     lastActivity: lastLogWithAct ? lastLogWithAct.actividad : null,
+    lastOperator: lastLogWithOp
+      ? lastLogWithOp.operador.trim().replace(/\s+/g, " ")
+      : null,
   };
 }
 
@@ -53,7 +85,8 @@ export function applySmartTractorContext(
   forceActivityReset = false,
 ) {
   if (!tractorId) return;
-  const { lastHorometer, lastActivity } = getTractorLastTelemetry(tractorId);
+  const { lastHorometer, lastActivity, lastOperator } =
+    getTractorLastTelemetry(tractorId);
 
   const horoHint = document.getElementById("ui-last-horometer-hint");
   const horoInput = document.getElementById("input-horometer");
@@ -70,10 +103,14 @@ export function applySmartTractorContext(
         : "Ej. 4225.5";
   }
 
-  // Solo precargar/limpiar actividad cuando cambia el tractor o tras guardar una carga
+  // Solo precargar/limpiar actividad y operador cuando cambia el tractor o tras guardar una carga
   const tractorChanged = tractorId !== lastAppliedContextTractorId;
+  const opInput = document.getElementById("input-operator");
+  const dl = document.getElementById("operators-datalist");
+
   if (tractorChanged || forceActivityReset) {
     lastAppliedContextTractorId = tractorId;
+    updateOperatorsDatalist();
 
     const selAct = document.getElementById("select-activity");
     const customInput = document.getElementById("input-custom-activity");
@@ -97,6 +134,12 @@ export function applySmartTractorContext(
       }
       toggleCustomActivity();
     }
+
+    if (opInput) {
+      opInput.value = lastOperator || "";
+    }
+  } else if (dl && dl.children.length === 0 && document.activeElement !== opInput) {
+    updateOperatorsDatalist();
   }
 
   const urgentBox = document.getElementById("urgent-ticket-alert");
@@ -265,6 +308,16 @@ export function openFuelConfirmModal() {
     return;
   }
 
+  const opInput = document.getElementById("input-operator");
+  const operador = opInput ? opInput.value.trim().replace(/\s+/g, " ") : "";
+
+  // Descomenta estas 5 líneas si después quieres hacerlo obligatorio:
+  // if (!operador) {
+  //   showToast("Escribe o selecciona el nombre del operador.", "error");
+  //   if (opInput) opInput.focus();
+  //   return;
+  // }
+
   const horoInput = document.getElementById("input-horometer");
   const horoVal = parseFloat(horoInput.value);
 
@@ -288,6 +341,7 @@ export function openFuelConfirmModal() {
     litros: liters,
     horometro: isNaN(horoVal) ? null : horoVal,
     actividad: actividadFinal,
+    operador: operador || null,
     id_usuario_diesel: state.currentUser.id_usuario,
   };
 
@@ -298,6 +352,10 @@ export function openFuelConfirmModal() {
   document.getElementById("conf-fuel-liters").textContent =
     `${liters.toFixed(1)} L`;
   document.getElementById("conf-fuel-activity").textContent = actividadFinal;
+
+  const confOp = document.getElementById("conf-fuel-operator");
+  if (confOp) confOp.textContent = operador || "No especificado";
+
   document.getElementById("conf-fuel-horo").textContent = isNaN(horoVal)
     ? "No registrado"
     : `${horoVal} hrs`;
@@ -343,74 +401,129 @@ export async function confirmAndSaveFuelLoad(syncFn) {
       });
 
       const pmEval = evaluatePreventiveStatus(payload.id_tractor);
-      let autoTicketsCreated = 0;
-      const newlyTriggeredItems = [];
+      let autoTicketAction = null; // "CREATED" | "UPDATED" | null
+      let newlyTriggeredItems = [];
 
       if (pmEval) {
         const overdueItems = pmEval.items.filter((item) => item.isOverdue);
 
-        for (const item of overdueItems) {
-          const tagMarker = `[AUTO-PM-${item.code}H]`;
-          const alreadyOpen = (state.dbTickets || []).some(
+        if (overdueItems.length > 0) {
+          const openAutoTickets = (state.dbTickets || []).filter(
             (t) =>
               t.id_tractor === payload.id_tractor &&
               t.estatus !== "FINALIZADO" &&
               t.descripcion_falla &&
+              t.descripcion_falla.includes("[AUTO-PM-"),
+          );
+
+          const missingItems = overdueItems.filter((item) => {
+            const tagMarker = `[AUTO-PM-${item.code}H]`;
+            return !openAutoTickets.some((t) =>
               t.descripcion_falla.includes(tagMarker),
-          );
-
-          if (!alreadyOpen) {
-            await sbFetch("servicios_mantenimiento", {
-              method: "POST",
-              body: JSON.stringify({
-                id_tractor: payload.id_tractor,
-                id_rancho_reporte: payload.id_rancho_carga,
-                prioridad: "URGENTE",
-                descripcion_falla: `${tagMarker} ${item.desc} · Horómetro actual: ${pmEval.currentHoro} hrs`,
-                estatus: "PENDIENTE",
-                id_usuario_solicita: state.currentUser.id_usuario,
-              }),
-            });
-            autoTicketsCreated++;
-            newlyTriggeredItems.push(
-              SERVICIO_DETALLE_MECANICO[item.code] ||
-                `${item.label} (${item.desc})`,
             );
-          }
-        }
-
-        if (autoTicketsCreated > 0) {
-          await sbFetch(
-            `tractores?id_tractor=eq.${encodeURIComponent(payload.id_tractor)}`,
-            {
-              method: "PATCH",
-              body: JSON.stringify({ estatus_operativo: "EN_TALLER" }),
-            },
-          );
-
-          sendTicketWhatsAppAlert({
-            idTractor: payload.id_tractor,
-            idRancho: payload.id_rancho_carga,
-            prioridad: "URGENTE",
-            descripcion: `Mantenimiento preventivo vencido · Horómetro: ${pmEval.currentHoro} hrs`,
-            tipoOrigen: "ALERTA PREVENTIVA AUTOMÁTICA",
-            serviciosPreventivos: newlyTriggeredItems,
-            horometroActual: pmEval.currentHoro,
           });
+
+          if (missingItems.length > 0) {
+            const codesSet = new Set(overdueItems.map((i) => i.code));
+            if (openAutoTickets.length > 0) {
+              ["300", "500", "1000"].forEach((code) => {
+                if (
+                  openAutoTickets[0].descripcion_falla.includes(
+                    `[AUTO-PM-${code}H]`,
+                  )
+                ) {
+                  codesSet.add(code);
+                }
+              });
+            }
+
+            const orderedCodes = ["300", "500", "1000"].filter((c) =>
+              codesSet.has(c),
+            );
+            const allTags = orderedCodes
+              .map((c) => `[AUTO-PM-${c}H]`)
+              .join(" ");
+            const horoLabel = Number(pmEval.currentHoro).toLocaleString("es-MX");
+            const detailLine = orderedCodes
+              .map(
+                (c) =>
+                  SERVICIO_DETALLE_PLANO[c] ||
+                  `${c} hrs: Mantenimiento preventivo`,
+              )
+              .join(" | ");
+            const descripcionUnica = `${allTags} Servicio preventivo (${horoLabel} hrs) — ${detailLine}`;
+
+            newlyTriggeredItems = orderedCodes.map(
+              (c) =>
+                SERVICIO_DETALLE_MECANICO[c] ||
+                `${c} hrs: Mantenimiento preventivo`,
+            );
+
+            if (openAutoTickets.length === 0) {
+              await sbFetch("servicios_mantenimiento", {
+                method: "POST",
+                body: JSON.stringify({
+                  id_tractor: payload.id_tractor,
+                  especialidad: "MECANICO",
+                  id_rancho_reporte: payload.id_rancho_carga,
+                  prioridad: "URGENTE",
+                  descripcion_falla: descripcionUnica,
+                  estatus: "PENDIENTE",
+                  id_usuario_solicita: state.currentUser.id_usuario,
+                }),
+              });
+              autoTicketAction = "CREATED";
+            } else {
+              await sbFetch(
+                `servicios_mantenimiento?id_servicio=eq.${openAutoTickets[0].id_servicio}`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    prioridad: "URGENTE",
+                    descripcion_falla: descripcionUnica,
+                  }),
+                },
+              );
+              autoTicketAction = "UPDATED";
+            }
+
+            await sbFetch(
+              `tractores?id_tractor=eq.${encodeURIComponent(payload.id_tractor)}`,
+              {
+                method: "PATCH",
+                body: JSON.stringify({ estatus_operativo: "EN_TALLER" }),
+              },
+            );
+
+            sendTicketWhatsAppAlert({
+              idTractor: payload.id_tractor,
+              idRancho: payload.id_rancho_carga,
+              prioridad: "URGENTE",
+              descripcion: `Mantenimiento preventivo vencido · Horómetro: ${pmEval.currentHoro} hrs`,
+              tipoOrigen: "ALERTA PREVENTIVA AUTOMÁTICA",
+              serviciosPreventivos: newlyTriggeredItems,
+              horometroActual: pmEval.currentHoro,
+            });
+          }
         }
       }
 
       if (syncFn) await syncFn(false);
       renderPreventiveSemaphores(payload.id_tractor);
 
-      if (autoTicketsCreated > 0) {
+      if (autoTicketAction === "CREATED") {
         showToast(
-          `🚨 Carga guardada + ${autoTicketsCreated} orden(es) enviada(s) a Taller (Tractor EN_TALLER).`,
+          "🚨 Carga guardada + 1 orden preventiva enviada a Taller (Tractor EN_TALLER).",
+          "error",
+        );
+      } else if (autoTicketAction === "UPDATED") {
+        showToast(
+          "🚨 Carga guardada + orden preventiva existente actualizada con el nuevo servicio vencido.",
           "error",
         );
       } else if (pmEval && pmEval.items.some((i) => i.isOverdue)) {
         showToast(
-          "⚠️ Carga guardada. El tractor ya tiene órdenes preventivas pendientes en Taller.",
+          "⚠️ Carga guardada. El tractor ya tiene una orden preventiva pendiente en Taller.",
           "info",
         );
       } else {
@@ -440,6 +553,8 @@ export async function confirmAndSaveFuelLoad(syncFn) {
     setAreaFilter("TODAS");
     document.getElementById("input-custom-activity").value = "";
     document.getElementById("input-custom-activity").classList.add("hidden");
+    const opInput = document.getElementById("input-operator");
+    if (opInput) opInput.value = "";
     applySmartTractorContext(state.selectedTractorId, true);
   } catch (err) {
     handleAppError("Registro de diésel", err);

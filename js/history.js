@@ -10,6 +10,75 @@ const HISTORY_PAGE_SIZE = 7;
 let historyVisibleLimit = HISTORY_PAGE_SIZE;
 let customRangeFuelLogs = null;
 let customRangeTickets = null;
+let dateQuerySeq = 0;
+
+function escapeHtml(str) {
+  const amp = String.fromCharCode(38);
+  const entities = {
+    "&": "amp",
+    "<": "lt",
+    ">": "gt",
+    '"': "quot",
+    "'": "#39",
+  };
+  return String(str ?? "").replace(
+    /[&<>"']/g,
+    (ch) => `${amp}${entities[ch]};`,
+  );
+}
+
+function escapeJsArg(str) {
+  return escapeHtml(
+    String(str ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/'/g, "\\'")
+      .replace(/\r?\n/g, " "),
+  );
+}
+
+function escapeCsvCell(val) {
+  return `"${String(val ?? "").replace(/"/g, '""')}"`;
+}
+
+function isPersistedRecordId(id) {
+  if (id === null || id === undefined || id === "") return false;
+  const s = String(id).trim().toUpperCase();
+  return s !== "OFFLINE" && s !== "TEMP" && s !== "LOCAL";
+}
+
+function formatDateTimeMX(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString("es-MX", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+function populateAdminOperatorsDatalist() {
+  const dl = document.getElementById("operators-datalist");
+  if (!dl) return;
+
+  const combined = [
+    ...(state.dbFuelLogs || []),
+    ...(customRangeFuelLogs || []),
+  ];
+  const uniqueOps = [
+    ...new Set(
+      combined
+        .map((l) => (l.operador || "").trim().replace(/\s+/g, " "))
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+
+  dl.innerHTML = "";
+  uniqueOps.forEach((name) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    dl.appendChild(opt);
+  });
+}
 
 function toLocalYMD(dateObj) {
   const y = dateObj.getFullYear();
@@ -108,6 +177,7 @@ export async function setHistoryQuickRange(preset) {
   const now = new Date();
 
   if (preset === "TODOS") {
+    dateQuerySeq++;
     fromEl.value = "";
     toEl.value = "";
     customRangeFuelLogs = null;
@@ -141,6 +211,7 @@ export async function onHistoryDateChange(clearPresetHighlight = true) {
   const toVal = toEl ? toEl.value : "";
 
   if (!fromVal && !toVal) {
+    dateQuerySeq++;
     updateQuickRangeButtonsUI("TODOS");
     customRangeFuelLogs = null;
     customRangeTickets = null;
@@ -149,6 +220,7 @@ export async function onHistoryDateChange(clearPresetHighlight = true) {
   }
 
   if (!state.isOnline) {
+    dateQuerySeq++;
     showToast(
       "Sin conexión: filtrando sobre los registros guardados en el dispositivo.",
       "info",
@@ -163,6 +235,8 @@ export async function onHistoryDateChange(clearPresetHighlight = true) {
   if (listEl) {
     listEl.innerHTML = `<p class="text-xs font-bold text-forest text-center py-6 animate-pulse">⏳ Consultando historial en Supabase...</p>`;
   }
+
+  const reqSeq = ++dateQuerySeq;
 
   try {
     const fuelFilters = ["order=fecha_hora.desc", "limit=1000"];
@@ -184,10 +258,13 @@ export async function onHistoryDateChange(clearPresetHighlight = true) {
       sbFetch(`servicios_mantenimiento?${ticketFilters.join("&")}`),
     ]);
 
+    if (reqSeq !== dateQuerySeq) return;
+
     customRangeFuelLogs = fuels || [];
     customRangeTickets = tickets || [];
     renderHistoryScreen();
   } catch (err) {
+    if (reqSeq !== dateQuerySeq) return;
     handleAppError("Consulta por fecha", err);
     customRangeFuelLogs = null;
     customRangeTickets = null;
@@ -308,8 +385,10 @@ function computeFuelEfficiencyData(sourceLogs) {
   const byTractor = new Map();
 
   const sorted = [...(sourceLogs || [])].sort((a, b) => {
-    const tA = a.fecha_hora ? new Date(a.fecha_hora).getTime() : 0;
-    const tB = b.fecha_hora ? new Date(b.fecha_hora).getTime() : 0;
+    const rawA = a.fecha_hora ? new Date(a.fecha_hora).getTime() : 0;
+    const rawB = b.fecha_hora ? new Date(b.fecha_hora).getTime() : 0;
+    const tA = Number.isNaN(rawA) ? 0 : rawA;
+    const tB = Number.isNaN(rawB) ? 0 : rawB;
     if (tA !== tB) return tA - tB;
     return (Number(a.id_carga) || 0) - (Number(b.id_carga) || 0);
   });
@@ -463,6 +542,12 @@ export function renderHistoryScreen() {
   const areaTitle = document.getElementById("history-area-title");
   if (!kpiGrid || !listEl) return;
 
+  const setHeader = (tag, title) => {
+    if (areaTag) areaTag.textContent = tag;
+    if (areaTitle) areaTitle.textContent = title;
+  };
+
+  const tractorsList = state.dbTractors || [];
   const isAdmin = state.currentUser.rol === "ADMIN";
   const { fromVal, toVal, hasRange } = getActiveDateRange();
 
@@ -475,12 +560,13 @@ export function renderHistoryScreen() {
   const matchingIds = getMatchingTractorIds(tractorQuery);
 
   const tabSel = document.getElementById("filter-history-tab");
+  const ranchSel = document.getElementById("filter-history-ranch");
   let mode = "DIESEL";
   let ranchFilter = "TODOS";
 
   if (isAdmin) {
     mode = tabSel ? tabSel.value : "DIESEL";
-    ranchFilter = document.getElementById("filter-history-ranch").value;
+    ranchFilter = ranchSel ? ranchSel.value : "TODOS";
   } else if (state.currentUser.rol === "DIESEL") {
     mode = tabSel && tabSel.value === "ACEITES" ? "ACEITES" : "DIESEL";
     ranchFilter = state.currentUser.id_rancho || "TODOS";
@@ -517,12 +603,14 @@ export function renderHistoryScreen() {
         (l) => l.id_tractor === singleTractor.id_tractor,
       );
       const totalDespachado = allLogsTractor.reduce(
-        (acc, x) => acc + parseFloat(x.litros || 0),
+        (acc, x) => acc + (parseFloat(x.litros) || 0),
         0,
       );
 
-      areaTag.textContent = `Base: ${RANCH_NAMES[singleTractor.id_rancho_base] || singleTractor.id_rancho_base}`;
-      areaTitle.textContent = `#${singleTractor.id_tractor} · ${singleTractor.modelo}`;
+      setHeader(
+        `Base: ${RANCH_NAMES[singleTractor.id_rancho_base] || singleTractor.id_rancho_base}`,
+        `#${singleTractor.id_tractor} · ${singleTractor.modelo}`,
+      );
 
       kpiGrid.innerHTML = `
         <div class="bg-emerald-50 rounded-xl p-2.5">
@@ -550,12 +638,7 @@ export function renderHistoryScreen() {
       listEl.innerHTML =
         visibleIntervals
           .map((iv) => {
-            const dateStr = iv.fecha_hora
-              ? new Date(iv.fecha_hora).toLocaleString("es-MX", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })
-              : "";
+            const dateStr = formatDateTimeMX(iv.fecha_hora);
             const isSpike =
               stats.avgLph &&
               stats.samples >= 2 &&
@@ -571,9 +654,9 @@ export function renderHistoryScreen() {
                 ${iv.lph.toFixed(2)} L/h
               </strong>
             </div>
-            <p class="text-xs font-semibold text-stone-800">Actividad: ${iv.actividad || "No especificada"}</p>
+            <p class="text-xs font-semibold text-stone-800">Actividad: ${escapeHtml(iv.actividad || "No especificada")}</p>
             <div class="flex items-center justify-between text-[11px] text-stone-500 pt-1 border-t border-stone-100">
-              <span>Consumo tramo: <strong>${iv.consumedLiters.toFixed(1)} L</strong> · ${RANCH_NAMES[iv.rancho] || iv.rancho}</span>
+              <span>Consumo tramo: <strong>${iv.consumedLiters.toFixed(1)} L</strong> · ${escapeHtml(RANCH_NAMES[iv.rancho] || iv.rancho)}</span>
               <span>${dateStr}</span>
             </div>
             ${isSpike ? `<span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-red-100 text-red-800">⚠️ Consumo alto (+35% sobre su promedio)</span>` : ""}
@@ -590,15 +673,16 @@ export function renderHistoryScreen() {
     }
 
     // MODO COMPARATIVO (TODAS O COINCIDENCIAS PARCIALES COMO "5415")
-    areaTag.textContent =
+    setHeader(
       ranchFilter === "TODOS"
         ? "Auditoría de Consumo · 4 Ranchos"
-        : `Base: ${RANCH_NAMES[ranchFilter]}`;
-    areaTitle.textContent = tractorQuery
-      ? `Rendimiento: "${tractorQuery}"`
-      : "Rendimiento por Tractor (L/h)";
+        : `Base: ${RANCH_NAMES[ranchFilter] || ranchFilter}`,
+      tractorQuery
+        ? `Rendimiento: "${tractorQuery}"`
+        : "Rendimiento por Tractor (L/h)",
+    );
 
-    let tractors = [...(state.dbTractors || [])];
+    let tractors = [...tractorsList];
     if (ranchFilter !== "TODOS") {
       tractors = tractors.filter((t) => t.id_rancho_base === ranchFilter);
     }
@@ -618,7 +702,7 @@ export function renderHistoryScreen() {
         };
         return { tractor: t, ...stats };
       })
-      .sort((a, b) => (b.avgLph || -1) - (a.avgLph || -1));
+      .sort((a, b) => (b.avgLph ?? -1) - (a.avgLph ?? -1));
 
     const measuredRows = rows.filter((r) => r.avgLph !== null);
     const totalHrs = measuredRows.reduce((acc, r) => acc + r.totalHours, 0);
@@ -640,7 +724,7 @@ export function renderHistoryScreen() {
     `;
 
     if (rows.length === 0) {
-      listEl.innerHTML = `<p class="text-xs text-stone-500 text-center py-4">Sin unidades que coincidan con "${tractorQuery}".</p>`;
+      listEl.innerHTML = `<p class="text-xs text-stone-500 text-center py-4">Sin unidades que coincidan con "${escapeHtml(tractorQuery)}".</p>`;
       return;
     }
 
@@ -651,18 +735,19 @@ export function renderHistoryScreen() {
         .map((r) => {
           const t = r.tractor;
           const ranchLabel = RANCH_NAMES[t.id_rancho_base] || t.id_rancho_base;
+          const safeIdAttr = escapeJsArg(t.id_tractor);
 
           if (r.avgLph === null) {
             return `
-          <div onclick="inspectSingleTractorEfficiency('${t.id_tractor}')" class="cursor-pointer bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1 opacity-80">
+          <div onclick="inspectSingleTractorEfficiency('${safeIdAttr}')" class="cursor-pointer bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1 opacity-80">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5">
-                <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-stone-600 text-white">#${t.id_tractor}</span>
-                <span class="text-xs font-bold text-stone-800">${t.modelo}</span>
+                <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-stone-600 text-white">#${escapeHtml(t.id_tractor)}</span>
+                <span class="text-xs font-bold text-stone-800">${escapeHtml(t.modelo)}</span>
               </div>
               <span class="text-[11px] font-bold text-stone-400">Sin medición aún</span>
             </div>
-            <p class="text-[11px] text-stone-500">Base: ${ranchLabel} · Requiere al menos 2 cargas con horómetro.</p>
+            <p class="text-[11px] text-stone-500">Base: ${escapeHtml(ranchLabel)} · Requiere al menos 2 cargas con horómetro.</p>
           </div>
         `;
           }
@@ -672,11 +757,11 @@ export function renderHistoryScreen() {
             lastLph !== null && r.samples >= 2 && lastLph > r.avgLph * 1.35;
 
           return `
-        <div onclick="inspectSingleTractorEfficiency('${t.id_tractor}')" class="cursor-pointer hover:border-forest transition bg-white rounded-2xl p-3.5 border ${isSpike ? "border-red-400" : "border-stone-200"} shadow-sm space-y-1.5">
+        <div onclick="inspectSingleTractorEfficiency('${safeIdAttr}')" class="cursor-pointer hover:border-forest transition bg-white rounded-2xl p-3.5 border ${isSpike ? "border-red-400" : "border-stone-200"} shadow-sm space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-forest text-white shrink-0">#${t.id_tractor}</span>
-              <span class="text-xs font-bold text-stone-800 truncate">${t.modelo}</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-forest text-white shrink-0">#${escapeHtml(t.id_tractor)}</span>
+              <span class="text-xs font-bold text-stone-800 truncate">${escapeHtml(t.modelo)}</span>
             </div>
             <strong class="text-base font-black text-harvestGold shrink-0">${r.avgLph.toFixed(2)} L/h</strong>
           </div>
@@ -695,7 +780,7 @@ export function renderHistoryScreen() {
             </div>
           </div>
           <div class="flex items-center justify-between text-[11px] text-stone-500">
-            <span>Base: <strong>${ranchLabel}</strong> · ${r.samples} tramo${r.samples === 1 ? "" : "s"} (toca para desglose)</span>
+            <span>Base: <strong>${escapeHtml(ranchLabel)}</strong> · ${r.samples} tramo${r.samples === 1 ? "" : "s"} (toca para desglose)</span>
             ${isSpike ? `<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-extrabold text-[10px]">⚠️ Consumo alto</span>` : ""}
           </div>
         </div>
@@ -711,23 +796,26 @@ export function renderHistoryScreen() {
     const { logs, baseSource, isMobileDiesel } = getFilteredDieselLogs();
 
     if (isMobileDiesel) {
-      areaTag.textContent = `Mis Registros · ${state.currentUser.nombre}`;
-      areaTitle.textContent = "Mis Cargas de Diésel";
+      setHeader(
+        `Mis Registros · ${state.currentUser.nombre}`,
+        "Mis Cargas de Diésel",
+      );
     } else {
-      areaTag.textContent =
+      setHeader(
         ranchFilter === "TODOS"
           ? "Consolidado 4 Ranchos"
-          : `Bomba: ${RANCH_NAMES[ranchFilter]}`;
-      areaTitle.textContent = tractorQuery
-        ? `Cargas: "${tractorQuery}"`
-        : "Bitácora de Cargas de Diésel";
+          : `Bomba: ${RANCH_NAMES[ranchFilter] || ranchFilter}`,
+        tractorQuery
+          ? `Cargas: "${tractorQuery}"`
+          : "Bitácora de Cargas de Diésel",
+      );
     }
 
     const { byId } = computeFuelEfficiencyData(baseSource);
 
-    const totalL = logs.reduce((acc, x) => acc + parseFloat(x.litros || 0), 0);
+    const totalL = logs.reduce((acc, x) => acc + (parseFloat(x.litros) || 0), 0);
     const crossCount = logs.filter((l) => {
-      const tr = state.dbTractors.find((t) => t.id_tractor === l.id_tractor);
+      const tr = tractorsList.find((t) => t.id_tractor === l.id_tractor);
       return tr && tr.id_rancho_base !== l.id_rancho_carga;
     }).length;
 
@@ -752,27 +840,22 @@ export function renderHistoryScreen() {
     listEl.innerHTML =
       visibleLogs
         .map((l) => {
-          const tr = state.dbTractors.find(
-            (t) => t.id_tractor === l.id_tractor,
-          );
+          const tr = tractorsList.find((t) => t.id_tractor === l.id_tractor);
           const isCross = tr && tr.id_rancho_base !== l.id_rancho_carga;
-          const dateStr = l.fecha_hora
-            ? new Date(l.fecha_hora).toLocaleString("es-MX", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })
-            : "";
+          const dateStr = formatDateTimeMX(l.fecha_hora);
           const eff = byId.get(l.id_carga);
+          const litersNum = parseFloat(l.litros) || 0;
+          const safeFuelId = escapeJsArg(l.id_carga);
 
           const adminControls =
-            isAdmin && l.id_carga !== "OFFLINE"
+            isAdmin && isPersistedRecordId(l.id_carga)
               ? `
         <div class="flex items-center justify-end gap-2 pt-2 mt-1.5 border-t border-stone-100">
-          <button type="button" onclick="openAdminEditFuel(${l.id_carga})"
+          <button type="button" onclick="openAdminEditFuel('${safeFuelId}')"
             class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-forest font-extrabold text-[11px] border border-emerald-200">
             ✏️ Editar
           </button>
-          <button type="button" onclick="adminDeleteFuel(${l.id_carga})"
+          <button type="button" onclick="adminDeleteFuel('${safeFuelId}')"
             class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px] border border-red-200">
             🗑️ Eliminar
           </button>
@@ -784,18 +867,19 @@ export function renderHistoryScreen() {
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-1.5">
-              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-harvestGold text-white">#${l.id_tractor}</span>
-              <span class="text-xs font-bold text-stone-800">${tr ? tr.modelo : ""}</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-harvestGold text-white">#${escapeHtml(l.id_tractor)}</span>
+              <span class="text-xs font-bold text-stone-800">${tr ? escapeHtml(tr.modelo) : ""}</span>
             </div>
-            <strong class="text-base font-extrabold text-harvestGold">${parseFloat(l.litros).toFixed(1)} L</strong>
+            <strong class="text-base font-extrabold text-harvestGold">${litersNum.toFixed(1)} L</strong>
           </div>
-          <p class="text-xs font-semibold text-forest">Actividad: ${l.actividad}</p>
+          <p class="text-xs font-semibold text-forest">Actividad: ${escapeHtml(l.actividad)}</p>
+          ${l.operador ? `<p class="text-xs font-semibold text-stone-700">Operador: <strong class="text-stone-900">${escapeHtml(l.operador)}</strong></p>` : ""}
           <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-500 pt-1 border-t border-stone-100">
-            <span>Bomba: <strong>${RANCH_NAMES[l.id_rancho_carga] || l.id_rancho_carga}</strong> ${l.horometro ? "· Horóm: " + l.horometro : ""}</span>
+            <span>Bomba: <strong>${escapeHtml(RANCH_NAMES[l.id_rancho_carga] || l.id_rancho_carga)}</strong> ${l.horometro !== null && l.horometro !== undefined && l.horometro !== "" ? "· Horóm: " + escapeHtml(l.horometro) : ""}</span>
             <span>${dateStr}</span>
           </div>
           ${eff ? `<span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-50 text-forest border border-emerald-200">⚡ Rendimiento tramo: ${eff.lph.toFixed(2)} L/h (${eff.deltaHours} hrs)</span>` : ""}
-          ${isCross ? `<span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-100 text-barnTerra">🚜 Préstamo: Unidad base de ${RANCH_NAMES[tr.id_rancho_base]}</span>` : ""}
+          ${isCross ? `<span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-100 text-barnTerra">🚜 Préstamo: Unidad base de ${escapeHtml(RANCH_NAMES[tr.id_rancho_base] || tr.id_rancho_base)}</span>` : ""}
           ${adminControls}
         </div>
       `;
@@ -812,19 +896,22 @@ export function renderHistoryScreen() {
       !state.currentUser.id_rancho;
 
     if (isMobileOperator) {
-      areaTag.textContent = `Mis Registros · ${state.currentUser.nombre}`;
-      areaTitle.textContent = "Mis Cargas de Aceite";
+      setHeader(
+        `Mis Registros · ${state.currentUser.nombre}`,
+        "Mis Cargas de Aceite",
+      );
       oilLogs = oilLogs.filter(
         (o) => o.id_usuario === state.currentUser.id_usuario,
       );
     } else {
-      areaTag.textContent =
+      setHeader(
         ranchFilter === "TODOS"
           ? "Control de Lubricantes · 4 Ranchos"
-          : `Almacén / Rancho: ${RANCH_NAMES[ranchFilter]}`;
-      areaTitle.textContent = tractorQuery
-        ? `Aceites: "${tractorQuery}"`
-        : "Bitácora de Cargas de Aceite";
+          : `Almacén / Rancho: ${RANCH_NAMES[ranchFilter] || ranchFilter}`,
+        tractorQuery
+          ? `Aceites: "${tractorQuery}"`
+          : "Bitácora de Cargas de Aceite",
+      );
       if (ranchFilter !== "TODOS") {
         oilLogs = oilLogs.filter((o) => o.id_rancho_carga === ranchFilter);
       }
@@ -840,12 +927,12 @@ export function renderHistoryScreen() {
     }
 
     const totalOilL = oilLogs.reduce(
-      (acc, x) => acc + parseFloat(x.litros || 0),
+      (acc, x) => acc + (parseFloat(x.litros) || 0),
       0,
     );
     const hydL = oilLogs
       .filter((o) => o.tipo_aceite === "HIDRAULICO")
-      .reduce((acc, x) => acc + parseFloat(x.litros || 0), 0);
+      .reduce((acc, x) => acc + (parseFloat(x.litros) || 0), 0);
 
     kpiGrid.innerHTML = `
       <div class="bg-sky-50 rounded-xl p-2.5">
@@ -868,15 +955,10 @@ export function renderHistoryScreen() {
     listEl.innerHTML =
       visibleOils
         .map((o) => {
-          const tr = (state.dbTractors || []).find(
-            (t) => t.id_tractor === o.id_tractor,
-          );
-          const dateStr = o.fecha_hora
-            ? new Date(o.fecha_hora).toLocaleString("es-MX", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })
-            : "";
+          const tr = tractorsList.find((t) => t.id_tractor === o.id_tractor);
+          const dateStr = formatDateTimeMX(o.fecha_hora);
+          const oilLitersNum = parseFloat(o.litros) || 0;
+          const safeOilId = escapeJsArg(o.id_carga_aceite);
 
           const badgeMap = {
             HIDRAULICO: "bg-sky-600 text-white",
@@ -892,10 +974,10 @@ export function renderHistoryScreen() {
           };
 
           const adminOilControls =
-            isAdmin && o.id_carga_aceite !== "OFFLINE"
+            isAdmin && isPersistedRecordId(o.id_carga_aceite)
               ? `
         <div class="flex items-center justify-end gap-2 pt-2 mt-1.5 border-t border-stone-100">
-          <button type="button" onclick="adminDeleteOil(${o.id_carga_aceite})"
+          <button type="button" onclick="adminDeleteOil('${safeOilId}')"
             class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px] border border-red-200">
             🗑️ Eliminar
           </button>
@@ -907,15 +989,15 @@ export function renderHistoryScreen() {
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1">
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-forest text-white">#${o.id_tractor}</span>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${badgeMap[o.tipo_aceite] || "bg-sky-600 text-white"}">${labelMap[o.tipo_aceite] || o.tipo_aceite}</span>
-              <span class="text-xs font-bold text-stone-800">${tr ? tr.modelo : ""}</span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded bg-forest text-white">#${escapeHtml(o.id_tractor)}</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${badgeMap[o.tipo_aceite] || "bg-sky-600 text-white"}">${escapeHtml(labelMap[o.tipo_aceite] || o.tipo_aceite)}</span>
+              <span class="text-xs font-bold text-stone-800">${tr ? escapeHtml(tr.modelo) : ""}</span>
             </div>
-            <strong class="text-base font-extrabold text-sky-800 shrink-0">${parseFloat(o.litros).toFixed(1)} L</strong>
+            <strong class="text-base font-extrabold text-sky-800 shrink-0">${oilLitersNum.toFixed(1)} L</strong>
           </div>
-          <p class="text-xs font-semibold text-stone-700">Motivo: ${o.motivo}</p>
+          <p class="text-xs font-semibold text-stone-700">Motivo: ${escapeHtml(o.motivo)}</p>
           <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-500 pt-1 border-t border-stone-100">
-            <span>Rancho: <strong>${RANCH_NAMES[o.id_rancho_carga] || o.id_rancho_carga}</strong> ${o.horometro ? "· Horóm: " + o.horometro : ""}</span>
+            <span>Rancho: <strong>${escapeHtml(RANCH_NAMES[o.id_rancho_carga] || o.id_rancho_carga)}</strong> ${o.horometro !== null && o.horometro !== undefined && o.horometro !== "" ? "· Horóm: " + escapeHtml(o.horometro) : ""}</span>
             <span>${dateStr}</span>
           </div>
           ${adminOilControls}
@@ -930,11 +1012,12 @@ export function renderHistoryScreen() {
       );
   } else {
     // ==================== VISTA MANTENIMIENTOS ====================
-    areaTag.textContent =
+    setHeader(
       state.currentUser.rol === "TECNICO_MNT"
         ? `Mis Áreas · ${state.currentUser.nombre}`
-        : "Control de Taller";
-    areaTitle.textContent = "Historial de Mantenimientos";
+        : "Control de Taller",
+      "Historial de Mantenimientos",
+    );
 
     let tickets =
       hasRange && customRangeTickets !== null
@@ -989,43 +1072,43 @@ export function renderHistoryScreen() {
         .map((t) => {
           const areaMeta = getAreaMeta(t.especialidad);
           const trObj = t.id_tractor
-            ? (state.dbTractors || []).find(
-                (tr) => tr.id_tractor === t.id_tractor,
-              )
+            ? tractorsList.find((tr) => tr.id_tractor === t.id_tractor)
             : null;
           const sujeto = t.id_tractor
             ? `#${t.id_tractor}${trObj ? ` · ${trObj.modelo} (Serie:${trObj.serie || "S/N"})` : ""}`
             : t.ubicacion_zona || "Zona Fija";
           const ranchoLabel =
             RANCH_NAMES[t.id_rancho_reporte] || t.id_rancho_reporte || "";
+          const safeTicketId = escapeJsArg(t.id_servicio);
 
-          const adminMntControls = isAdmin
-            ? `
+          const adminMntControls =
+            isAdmin && isPersistedRecordId(t.id_servicio)
+              ? `
         <div class="flex items-center justify-end gap-2 pt-2 mt-1.5 border-t border-stone-100">
-          <button type="button" onclick="openAdminEditMnt(${t.id_servicio})"
+          <button type="button" onclick="openAdminEditMnt('${safeTicketId}')"
             class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-forest font-extrabold text-[11px] border border-emerald-200">
             ✏️ Editar
           </button>
-          <button type="button" onclick="adminDeleteMnt(${t.id_servicio})"
+          <button type="button" onclick="adminDeleteMnt('${safeTicketId}')"
             class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px] border border-red-200">
             🗑️ Eliminar
           </button>
         </div>
       `
-            : "";
+              : "";
 
           return `
         <div class="bg-white rounded-2xl p-3.5 border border-stone-200 shadow-sm space-y-1.5">
           <div class="flex justify-between items-center gap-1.5">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="px-2 py-0.5 rounded bg-emerald-50 text-forest border border-emerald-200 font-extrabold text-[10px]">${areaMeta.shortLabel}</span>
-              <strong class="text-xs text-forest">Ticket #${t.id_servicio} · ${sujeto}</strong>
+              <span class="px-2 py-0.5 rounded bg-emerald-50 text-forest border border-emerald-200 font-extrabold text-[10px]">${escapeHtml(areaMeta.shortLabel)}</span>
+              <strong class="text-xs text-forest">Ticket #${escapeHtml(t.id_servicio)} · ${escapeHtml(sujeto)}</strong>
             </div>
-            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${t.estatus === "FINALIZADO" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-barnTerra"}">${t.estatus}</span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${t.estatus === "FINALIZADO" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-barnTerra"}">${escapeHtml(t.estatus)}</span>
           </div>
-          <p class="text-xs text-stone-800">${t.descripcion_falla}</p>
-          ${ranchoLabel ? `<p class="text-[11px] text-stone-500">Rancho: <strong>${ranchoLabel}</strong></p>` : ""}
-          ${t.trabajo_realizado ? `<p class="text-xs text-emeraldAgro bg-emerald-50 p-2 rounded-lg"><strong>Solución:</strong> ${t.trabajo_realizado}</p>` : ""}
+          <p class="text-xs text-stone-800">${escapeHtml(t.descripcion_falla)}</p>
+          ${ranchoLabel ? `<p class="text-[11px] text-stone-500">Rancho: <strong>${escapeHtml(ranchoLabel)}</strong></p>` : ""}
+          ${t.trabajo_realizado ? `<p class="text-xs text-emeraldAgro bg-emerald-50 p-2 rounded-lg"><strong>Solución:</strong> ${escapeHtml(t.trabajo_realizado)}</p>` : ""}
           ${adminMntControls}
         </div>
       `;
@@ -1051,84 +1134,123 @@ export function inspectSingleTractorEfficiency(idTractor) {
 export function openAdminEditFuel(idCarga) {
   if (!state.currentUser || state.currentUser.rol !== "ADMIN") return;
   const source = customRangeFuelLogs || state.dbFuelLogs || [];
-  const log = source.find((x) => x.id_carga === idCarga);
+  const log =
+    source.find((x) => String(x.id_carga) === String(idCarga)) ||
+    (state.dbFuelLogs || []).find(
+      (x) => String(x.id_carga) === String(idCarga),
+    );
   if (!log) return;
 
-  state.adminEditContext = { type: "DIESEL", id: idCarga };
-  document.getElementById("admin-edit-title").textContent =
-    `Editar Carga #${idCarga}`;
-  document
-    .getElementById("admin-edit-diesel-fields")
-    .classList.remove("hidden");
-  document.getElementById("admin-edit-mnt-fields").classList.add("hidden");
+  populateAdminOperatorsDatalist();
+
+  state.adminEditContext = { type: "DIESEL", id: log.id_carga };
+  const titleEl = document.getElementById("admin-edit-title");
+  if (titleEl) titleEl.textContent = `Editar Carga #${log.id_carga}`;
+
+  const dieselFields = document.getElementById("admin-edit-diesel-fields");
+  const mntFields = document.getElementById("admin-edit-mnt-fields");
+  if (dieselFields) dieselFields.classList.remove("hidden");
+  if (mntFields) mntFields.classList.add("hidden");
 
   const trcSel = document.getElementById("edit-fuel-tractor");
-  trcSel.innerHTML = state.dbTractors
-    .map(
-      (t) =>
-        `<option value="${t.id_tractor}">#${t.id_tractor} — ${t.modelo}</option>`,
-    )
-    .join("");
-  trcSel.value = log.id_tractor;
+  if (trcSel) {
+    trcSel.innerHTML = (state.dbTractors || [])
+      .map(
+        (t) =>
+          `<option value="${escapeHtml(t.id_tractor)}">#${escapeHtml(t.id_tractor)} — ${escapeHtml(t.modelo)}</option>`,
+      )
+      .join("");
+    trcSel.value = log.id_tractor;
+  }
 
-  document.getElementById("edit-fuel-rancho").value = log.id_rancho_carga;
-  document.getElementById("edit-fuel-liters").value = log.litros;
-  document.getElementById("edit-fuel-horo").value = log.horometro || "";
+  const ranchoSel = document.getElementById("edit-fuel-rancho");
+  if (ranchoSel) ranchoSel.value = log.id_rancho_carga;
+
+  const litersEl = document.getElementById("edit-fuel-liters");
+  if (litersEl) litersEl.value = log.litros;
+
+  const horoEl = document.getElementById("edit-fuel-horo");
+  if (horoEl) horoEl.value = log.horometro ?? "";
 
   const actSel = document.getElementById("edit-fuel-activity");
-  actSel.innerHTML = CATALOGO_ACTIVIDADES.map((item) => {
-    const val = `[${item.id}] ${item.tarea} (${item.areaLabel})`;
-    return `<option value="${val}">${val}</option>`;
-  }).join("");
+  if (actSel) {
+    actSel.innerHTML = CATALOGO_ACTIVIDADES.map((item) => {
+      const val = `[${item.id}] ${item.tarea} (${item.areaLabel})`;
+      return `<option value="${escapeHtml(val)}">${escapeHtml(val)}</option>`;
+    }).join("");
 
-  if (!Array.from(actSel.options).some((o) => o.value === log.actividad)) {
-    const opt = document.createElement("option");
-    opt.value = log.actividad;
-    opt.textContent = log.actividad;
-    actSel.prepend(opt);
+    const currentAct = log.actividad || "";
+    if (
+      currentAct &&
+      !Array.from(actSel.options).some((o) => o.value === currentAct)
+    ) {
+      const opt = document.createElement("option");
+      opt.value = currentAct;
+      opt.textContent = currentAct;
+      actSel.prepend(opt);
+    }
+    actSel.value = currentAct;
   }
-  actSel.value = log.actividad;
 
-  document.getElementById("modal-admin-edit").classList.remove("hidden");
+  const editOp = document.getElementById("edit-fuel-operator");
+  if (editOp) editOp.value = log.operador || "";
+
+  const modal = document.getElementById("modal-admin-edit");
+  if (modal) modal.classList.remove("hidden");
 }
 
 export function openAdminEditMnt(idServicio) {
   if (!state.currentUser || state.currentUser.rol !== "ADMIN") return;
   const source = customRangeTickets || state.dbTickets || [];
-  const ticket = source.find((x) => x.id_servicio === idServicio);
+  const ticket =
+    source.find((x) => String(x.id_servicio) === String(idServicio)) ||
+    (state.dbTickets || []).find(
+      (x) => String(x.id_servicio) === String(idServicio),
+    );
   if (!ticket) return;
 
-  state.adminEditContext = { type: "MNT", id: idServicio };
-  document.getElementById("admin-edit-title").textContent =
-    `Editar Ticket #${idServicio}`;
-  document.getElementById("admin-edit-diesel-fields").classList.add("hidden");
-  document.getElementById("admin-edit-mnt-fields").classList.remove("hidden");
+  state.adminEditContext = { type: "MNT", id: ticket.id_servicio };
+  const titleEl = document.getElementById("admin-edit-title");
+  if (titleEl) titleEl.textContent = `Editar Ticket #${ticket.id_servicio}`;
+
+  const dieselFields = document.getElementById("admin-edit-diesel-fields");
+  const mntFields = document.getElementById("admin-edit-mnt-fields");
+  if (dieselFields) dieselFields.classList.add("hidden");
+  if (mntFields) mntFields.classList.remove("hidden");
 
   const trcSel = document.getElementById("edit-mnt-tractor");
-  trcSel.innerHTML =
-    `<option value="">-- Sin tractor (Zona Fija) --</option>` +
-    state.dbTractors
-      .map(
-        (t) =>
-          `<option value="${t.id_tractor}">#${t.id_tractor} — ${t.modelo}</option>`,
-      )
-      .join("");
-  trcSel.value = ticket.id_tractor || "";
+  if (trcSel) {
+    trcSel.innerHTML =
+      `<option value="">-- Sin tractor (Zona Fija) --</option>` +
+      (state.dbTractors || [])
+        .map(
+          (t) =>
+            `<option value="${escapeHtml(t.id_tractor)}">#${escapeHtml(t.id_tractor)} — ${escapeHtml(t.modelo)}</option>`,
+        )
+        .join("");
+    trcSel.value = ticket.id_tractor || "";
+  }
 
-  document.getElementById("edit-mnt-rancho").value =
-    ticket.id_rancho_reporte || "EDEN";
-  document.getElementById("edit-mnt-prio").value = ticket.prioridad || "NORMAL";
-  document.getElementById("edit-mnt-desc").value =
-    ticket.descripcion_falla || "";
-  document.getElementById("edit-mnt-work").value =
-    ticket.trabajo_realizado || "";
+  const ranchoSel = document.getElementById("edit-mnt-rancho");
+  if (ranchoSel) ranchoSel.value = ticket.id_rancho_reporte || "EDEN";
 
-  document.getElementById("modal-admin-edit").classList.remove("hidden");
+  const prioSel = document.getElementById("edit-mnt-prio");
+  if (prioSel) prioSel.value = ticket.prioridad || "NORMAL";
+
+  const descEl = document.getElementById("edit-mnt-desc");
+  if (descEl) descEl.value = ticket.descripcion_falla || "";
+
+  const workEl = document.getElementById("edit-mnt-work");
+  if (workEl) workEl.value = ticket.trabajo_realizado || "";
+
+  const modal = document.getElementById("modal-admin-edit");
+  if (modal) modal.classList.remove("hidden");
 }
 
 export function closeAdminEditModal() {
   state.adminEditContext = null;
-  document.getElementById("modal-admin-edit").classList.add("hidden");
+  const modal = document.getElementById("modal-admin-edit");
+  if (modal) modal.classList.add("hidden");
 }
 
 export async function saveAdminRecordEdit(syncFn) {
@@ -1138,44 +1260,76 @@ export async function saveAdminRecordEdit(syncFn) {
     !state.adminEditContext
   )
     return;
+
   const btn = document.getElementById("btn-admin-save-edit");
-  btn.disabled = true;
-  btn.textContent = "GUARDANDO...";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "GUARDANDO...";
+  }
 
   try {
     if (state.adminEditContext.type === "DIESEL") {
-      const litros = parseFloat(
-        document.getElementById("edit-fuel-liters").value,
-      );
+      const litersEl = document.getElementById("edit-fuel-liters");
+      const litros = parseFloat(litersEl ? litersEl.value : "");
       if (isNaN(litros) || litros <= 0) {
         showToast("Ingresa litros válidos.", "error");
         return;
       }
-      const horo = parseFloat(document.getElementById("edit-fuel-horo").value);
-      await sbFetch(`cargas_diesel?id_carga=eq.${state.adminEditContext.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          id_tractor: document.getElementById("edit-fuel-tractor").value,
-          id_rancho_carga: document.getElementById("edit-fuel-rancho").value,
-          litros,
-          horometro: isNaN(horo) ? null : horo,
-          actividad: document.getElementById("edit-fuel-activity").value,
-        }),
-      });
+      const horoEl = document.getElementById("edit-fuel-horo");
+      const horo = parseFloat(horoEl ? horoEl.value : "");
+
+      const patchBody = {
+        id_tractor: document.getElementById("edit-fuel-tractor").value,
+        id_rancho_carga: document.getElementById("edit-fuel-rancho").value,
+        litros,
+        horometro: isNaN(horo) ? null : horo,
+        actividad: document.getElementById("edit-fuel-activity").value,
+      };
+
+      const source = customRangeFuelLogs || state.dbFuelLogs || [];
+      const currentLog =
+        source.find(
+          (x) => String(x.id_carga) === String(state.adminEditContext.id),
+        ) ||
+        (state.dbFuelLogs || []).find(
+          (x) => String(x.id_carga) === String(state.adminEditContext.id),
+        );
+      const editOp = document.getElementById("edit-fuel-operator");
+
+      if (
+        editOp &&
+        currentLog &&
+        Object.prototype.hasOwnProperty.call(currentLog, "operador")
+      ) {
+        const operador = editOp.value.trim().replace(/\s+/g, " ");
+        patchBody.operador = operador || null;
+      }
+
+      await sbFetch(
+        `cargas_diesel?id_carga=eq.${encodeURIComponent(state.adminEditContext.id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(patchBody),
+        },
+      );
       showToast(
         `✔ Carga #${state.adminEditContext.id} actualizada por Admin.`,
         "success",
       );
     } else if (state.adminEditContext.type === "MNT") {
-      const desc = document.getElementById("edit-mnt-desc").value.trim();
+      const descEl = document.getElementById("edit-mnt-desc");
+      const desc = descEl ? descEl.value.trim() : "";
       if (!desc) {
         showToast("La descripción de la falla no puede quedar vacía.", "error");
         return;
       }
-      const work = document.getElementById("edit-mnt-work").value.trim();
-      const trcVal = document.getElementById("edit-mnt-tractor").value;
+      const workEl = document.getElementById("edit-mnt-work");
+      const work = workEl ? workEl.value.trim() : "";
+      const trcEl = document.getElementById("edit-mnt-tractor");
+      const trcVal = trcEl ? trcEl.value : "";
+
       await sbFetch(
-        `servicios_mantenimiento?id_servicio=eq.${state.adminEditContext.id}`,
+        `servicios_mantenimiento?id_servicio=eq.${encodeURIComponent(state.adminEditContext.id)}`,
         {
           method: "PATCH",
           body: JSON.stringify({
@@ -1199,8 +1353,10 @@ export async function saveAdminRecordEdit(syncFn) {
   } catch (err) {
     handleAppError("Edición de registro", err);
   } finally {
-    btn.disabled = false;
-    btn.textContent = "💾 Guardar Cambios";
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "💾 Guardar Cambios";
+    }
   }
 }
 
@@ -1213,12 +1369,22 @@ export async function adminDeleteFuel(idCarga, syncFn) {
   )
     return;
   try {
-    await sbFetch(`cargas_diesel?id_carga=eq.${idCarga}`, { method: "DELETE" });
+    await sbFetch(`cargas_diesel?id_carga=eq.${encodeURIComponent(idCarga)}`, {
+      method: "DELETE",
+    });
     if (syncFn) await syncFn(false);
     if (getActiveDateRange().hasRange) await onHistoryDateChange(false);
     showToast(`🗑️ Carga #${idCarga} eliminada.`, "info");
   } catch (err) {
-    handleAppError("Eliminación de carga", err);
+    const raw = err && err.message ? err.message : String(err);
+    if (raw.includes("P0001") || raw.includes("prevenir_borrado_diesel")) {
+      showToast(
+        "cargas_diesel está protegida contra eliminación en producción. Corrige con Editar o bórrala en Supabase SQL Editor.",
+        "error",
+      );
+    } else {
+      handleAppError("Eliminación de carga", err);
+    }
   }
 }
 
@@ -1231,9 +1397,10 @@ export async function adminDeleteMnt(idServicio, syncFn) {
   )
     return;
   try {
-    await sbFetch(`servicios_mantenimiento?id_servicio=eq.${idServicio}`, {
-      method: "DELETE",
-    });
+    await sbFetch(
+      `servicios_mantenimiento?id_servicio=eq.${encodeURIComponent(idServicio)}`,
+      { method: "DELETE" },
+    );
     if (syncFn) await syncFn(false);
     if (getActiveDateRange().hasRange) await onHistoryDateChange(false);
     showToast(`🗑️ Ticket #${idServicio} eliminado.`, "info");
@@ -1251,9 +1418,10 @@ export async function adminDeleteOil(idCargaAceite, syncFn) {
   )
     return;
   try {
-    await sbFetch(`cargas_aceite?id_carga_aceite=eq.${idCargaAceite}`, {
-      method: "DELETE",
-    });
+    await sbFetch(
+      `cargas_aceite?id_carga_aceite=eq.${encodeURIComponent(idCargaAceite)}`,
+      { method: "DELETE" },
+    );
     if (syncFn) await syncFn(false);
     showToast(`🗑️ Registro de aceite #${idCargaAceite} eliminado.`, "info");
   } catch (err) {
@@ -1267,12 +1435,12 @@ export function exportDataCSV() {
   const { byId } = computeFuelEfficiencyData(baseSource);
 
   let csv =
-    "ID_CARGA,TRACTOR,RANCHO_CARGA,LITROS,ACTIVIDAD,HOROMETRO,HORAS_TRABAJADAS,RENDIMIENTO_L_HR,USUARIO,FECHA\n";
+    "\uFEFFID_CARGA,TRACTOR,RANCHO_CARGA,LITROS,ACTIVIDAD,OPERADOR,HOROMETRO,HORAS_TRABAJADAS,RENDIMIENTO_L_HR,USUARIO,FECHA\n";
   logs.forEach((l) => {
     const eff = byId.get(l.id_carga);
     const hrs = eff ? eff.deltaHours : "";
     const lph = eff ? eff.lph : "";
-    csv += `${l.id_carga},${l.id_tractor},"${RANCH_NAMES[l.id_rancho_carga] || l.id_rancho_carga}",${l.litros},"${l.actividad}",${l.horometro || ""},${hrs},${lph},${l.id_usuario_diesel},${l.fecha_hora}\n`;
+    csv += `${l.id_carga},${l.id_tractor},${escapeCsvCell(RANCH_NAMES[l.id_rancho_carga] || l.id_rancho_carga)},${l.litros},${escapeCsvCell(l.actividad)},${escapeCsvCell(l.operador || "")},${l.horometro ?? ""},${hrs},${lph},${l.id_usuario_diesel},${l.fecha_hora}\n`;
   });
   const unitTag = tractorQuery
     ? `_${normalizeSearchText(tractorQuery).replace(/\s+/g, "-")}`
@@ -1282,9 +1450,11 @@ export function exportDataCSV() {
       ? `${fromVal || "inicio"}_a_${toVal || "hoy"}`
       : "reciente";
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = `AgroFleet_${ranchFilter}${unitTag}_${rangeTag}.csv`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast(`CSV descargado (${logs.length} registros filtrados).`, "success");
 }

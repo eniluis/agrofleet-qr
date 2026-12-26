@@ -603,6 +603,23 @@
             </div>
 
             <div>
+              <label
+                for="input-operator"
+                class="block text-xs font-bold text-stone-600 mb-1"
+                >Operador del Tractor (Opcional)</label
+              >
+              <input
+                id="input-operator"
+                type="text"
+                list="operators-datalist"
+                autocomplete="off"
+                placeholder="Ej. Juan Pérez (elige de la lista o escribe)"
+                class="w-full bg-creamSand border border-stone-300 focus:border-forest focus:outline-none rounded-xl py-2.5 px-3.5 text-sm font-bold text-stone-800"
+              />
+              <datalist id="operators-datalist"></datalist>
+            </div>
+
+            <div>
               <div class="flex items-center justify-between mb-1">
                 <label
                   for="input-horometer"
@@ -1755,6 +1772,14 @@
                 >—</strong
               >
             </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-stone-500 font-semibold">Operador:</span>
+              <strong
+                id="conf-fuel-operator"
+                class="text-stone-800 font-bold text-right"
+                >No especificado</strong
+              >
+            </div>
             <div class="flex justify-between">
               <span class="text-stone-500 font-semibold">Horómetro:</span>
               <strong id="conf-fuel-horo" class="text-stone-700 font-bold"
@@ -1876,6 +1901,21 @@
                 id="edit-fuel-activity"
                 class="w-full bg-creamSand border border-stone-300 rounded-xl py-2 px-3 text-xs font-bold text-stone-900"
               ></select>
+            </div>
+            <div>
+              <label
+                for="edit-fuel-operator"
+                class="block text-xs font-bold text-stone-700 mb-1"
+                >Operador</label
+              >
+              <input
+                id="edit-fuel-operator"
+                type="text"
+                list="operators-datalist"
+                autocomplete="off"
+                placeholder="Nombre del operador"
+                class="w-full bg-creamSand border border-stone-300 rounded-xl py-2 px-3 text-xs font-bold text-stone-900"
+              />
             </div>
           </div>
 
