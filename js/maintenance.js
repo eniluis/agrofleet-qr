@@ -108,6 +108,17 @@ function canTechnicianSeeTicket(ticket) {
   return true;
 }
 
+function requiresInternalService(idTractor) {
+  if (!idTractor) return true;
+  const targetId = String(idTractor).trim().toUpperCase();
+  const tr = (state.dbTractors || []).find(
+    (t) =>
+      t.id_tractor && String(t.id_tractor).trim().toUpperCase() === targetId,
+  );
+  // Estricto !== false para no afectar unidades que aún no tengan este campo en caché
+  return !tr || tr.aplica_servicio_interno !== false;
+}
+
 export function selectFaultArea(areaCode) {
   const area = getAreaMeta(areaCode);
   state.selectedFaultArea = area.code;
@@ -200,6 +211,10 @@ export function sendTicketWhatsAppAlert({
   serviciosPreventivos = null,
   horometroActual = null,
 }) {
+  if (idTractor && !requiresInternalService(idTractor)) {
+    return;
+  }
+
   const ranchoLabel = RANCH_NAMES[idRancho] || idRancho || "Sin especificar";
   const fechaHora = new Date().toLocaleString("es-MX", {
     dateStyle: "short",
@@ -447,6 +462,17 @@ export async function submitMaintenanceRequest(syncFn) {
     return;
   }
 
+  if (
+    areaMeta.requiresTractor &&
+    !requiresInternalService(state.selectedTractorId)
+  ) {
+    showToast(
+      `#${state.selectedTractorId} recibe servicio externo en agencia y no genera órdenes en Taller.`,
+      "info",
+    );
+    return;
+  }
+
   if (!areaMeta.requiresTractor && !ubicacionZona) {
     showToast("Indica la ubicación, corral o sala afectada.", "error");
     if (zoneInput) zoneInput.focus();
@@ -591,7 +617,10 @@ export function renderRole3TicketList() {
   renderRobertoValidationBanner();
 
   const openTickets = (state.dbTickets || []).filter(
-    (t) => t.estatus !== "FINALIZADO" && canTechnicianSeeTicket(t),
+    (t) =>
+      t.estatus !== "FINALIZADO" &&
+      canTechnicianSeeTicket(t) &&
+      requiresInternalService(t.id_tractor),
   );
   if (badge)
     badge.textContent = `${openTickets.length} abierta${openTickets.length === 1 ? "" : "s"}`;

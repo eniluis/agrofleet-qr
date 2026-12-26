@@ -34,6 +34,17 @@ function canChooseChargeRanch() {
   );
 }
 
+function requiresInternalService(tractorId) {
+  if (!tractorId) return true;
+  const targetId = String(tractorId).trim().toUpperCase();
+  const tr = (state.dbTractors || []).find(
+    (t) =>
+      t.id_tractor && String(t.id_tractor).trim().toUpperCase() === targetId,
+  );
+  // Estricto !== false para no afectar unidades que aún no tengan este campo en caché
+  return !tr || tr.aplica_servicio_interno !== false;
+}
+
 function updateOperatorsDatalist() {
   const dl = document.getElementById("operators-datalist");
   if (!dl) return;
@@ -138,8 +149,18 @@ export function applySmartTractorContext(
     if (opInput) {
       opInput.value = lastOperator || "";
     }
-  } else if (dl && dl.children.length === 0 && document.activeElement !== opInput) {
+  } else if (
+    dl &&
+    dl.children.length === 0 &&
+    document.activeElement !== opInput
+  ) {
     updateOperatorsDatalist();
+  }
+
+  const needsInternalService = requiresInternalService(tractorId);
+  const pmBox = document.getElementById("preventive-pm-box");
+  if (pmBox && !needsInternalService) {
+    pmBox.classList.add("hidden");
   }
 
   const urgentBox = document.getElementById("urgent-ticket-alert");
@@ -151,7 +172,7 @@ export function applySmartTractorContext(
         t.estatus !== "FINALIZADO" &&
         t.prioridad === "URGENTE",
     );
-    if (urgentTicket) {
+    if (needsInternalService && urgentTicket) {
       urgentBox.classList.remove("hidden");
       urgentText.textContent = `Ticket #${urgentTicket.id_servicio}: ${urgentTicket.descripcion_falla}`;
     } else {
@@ -250,7 +271,10 @@ export function renderFilteredActivities() {
 
   if (query && filtered.length === 1) {
     sel.selectedIndex = 0;
-  } else if (prevVal && Array.from(sel.options).some((o) => o.value === prevVal)) {
+  } else if (
+    prevVal &&
+    Array.from(sel.options).some((o) => o.value === prevVal)
+  ) {
     sel.value = prevVal;
   }
   toggleCustomActivity();
@@ -400,7 +424,10 @@ export async function confirmAndSaveFuelLoad(syncFn) {
         fecha_hora: new Date().toISOString(),
       });
 
-      const pmEval = evaluatePreventiveStatus(payload.id_tractor);
+      const needsInternalService = requiresInternalService(payload.id_tractor);
+      const pmEval = needsInternalService
+        ? evaluatePreventiveStatus(payload.id_tractor)
+        : null;
       let autoTicketAction = null; // "CREATED" | "UPDATED" | null
       let newlyTriggeredItems = [];
 
@@ -509,9 +536,19 @@ export async function confirmAndSaveFuelLoad(syncFn) {
       }
 
       if (syncFn) await syncFn(false);
-      renderPreventiveSemaphores(payload.id_tractor);
+      if (needsInternalService) {
+        renderPreventiveSemaphores(payload.id_tractor);
+      } else {
+        const pmBox = document.getElementById("preventive-pm-box");
+        if (pmBox) pmBox.classList.add("hidden");
+      }
 
-      if (autoTicketAction === "CREATED") {
+      if (!needsInternalService) {
+        showToast(
+          `✔ Carga de ${payload.litros} L en #${payload.id_tractor} (${RANCH_NAMES[payload.id_rancho_carga]}) guardada (servicio externo / agencia).`,
+          "success",
+        );
+      } else if (autoTicketAction === "CREATED") {
         showToast(
           "🚨 Carga guardada + 1 orden preventiva enviada a Taller (Tractor EN_TALLER).",
           "error",
@@ -540,7 +577,12 @@ export async function confirmAndSaveFuelLoad(syncFn) {
         fecha_hora: new Date().toISOString(),
       });
       document.getElementById("modal-confirm-fuel").classList.add("hidden");
-      renderPreventiveSemaphores(payload.id_tractor);
+      if (requiresInternalService(payload.id_tractor)) {
+        renderPreventiveSemaphores(payload.id_tractor);
+      } else {
+        const pmBox = document.getElementById("preventive-pm-box");
+        if (pmBox) pmBox.classList.add("hidden");
+      }
       showToast(
         "⏳ Sin señal: carga guardada en cola local para sincronizar.",
         "info",

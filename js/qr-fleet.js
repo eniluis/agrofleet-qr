@@ -40,6 +40,17 @@ function matchesTractorQuery(tractor, rawQuery) {
   return words.every((w) => searchable.includes(w));
 }
 
+function requiresInternalService(tractorId) {
+  if (!tractorId) return true;
+  const targetId = String(tractorId).trim().toUpperCase();
+  const tr = (state.dbTractors || []).find(
+    (t) =>
+      t.id_tractor && String(t.id_tractor).trim().toUpperCase() === targetId,
+  );
+  // Estricto !== false para no afectar unidades que aún no tengan este campo en caché
+  return !tr || tr.aplica_servicio_interno !== false;
+}
+
 export function clearQuickTractorSearch() {
   const input = document.getElementById("input-quick-tractor-search");
   if (input) {
@@ -160,6 +171,8 @@ export function renderQuickTractors() {
 }
 
 export function evaluatePreventiveStatus(tractorId) {
+  if (!requiresInternalService(tractorId)) return null;
+
   const horos = (state.dbFuelLogs || [])
     .filter(
       (l) =>
@@ -243,6 +256,13 @@ export function renderPreventiveSemaphores(tractorId) {
   const horoLabel = document.getElementById("pm-current-horo");
   if (!box || !grid) return;
 
+  if (!requiresInternalService(tractorId)) {
+    box.classList.add("hidden");
+    if (horoLabel) horoLabel.textContent = "";
+    grid.innerHTML = "";
+    return;
+  }
+
   const evalData = evaluatePreventiveStatus(tractorId);
   if (!evalData) {
     box.classList.add("hidden");
@@ -292,10 +312,12 @@ export function selectTractor(tractorId, reRenderButtons = true) {
   const card = document.getElementById("selected-tractor-card");
   if (card) card.classList.remove("hidden");
 
+  const isExternalService = tr.aplica_servicio_interno === false;
+
   document.getElementById("ui-tractor-id").textContent = `#${tr.id_tractor}`;
   document.getElementById("ui-tractor-model").textContent = tr.modelo;
   document.getElementById("ui-tractor-meta").textContent =
-    `Serie: ${tr.serie || "S/N"} · Tanque: ${tr.capacidad_tanque || "--"} L`;
+    `Serie: ${tr.serie || "S/N"} · Tanque: ${tr.capacidad_tanque || "--"} L${isExternalService ? " · Servicio externo (agencia)" : ""}`;
   document.getElementById("ui-tractor-owner-rancho").textContent =
     RANCH_NAMES[tr.id_rancho_base] || tr.id_rancho_base;
 
@@ -646,6 +668,7 @@ export function renderTractorsCatalog() {
             <div class="flex items-center gap-1.5 flex-wrap">
               <strong class="text-forest font-extrabold">#${t.id_tractor}</strong>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">${RANCH_NAMES[t.id_rancho_base] || t.id_rancho_base}</span>
+              ${t.aplica_servicio_interno === false ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-900">Agencia / Externo</span>` : ""}
               ${t.estatus_operativo !== "ACTIVO" ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-barnTerra">${t.estatus_operativo}</span>` : ""}
             </div>
             <span class="block text-stone-700 font-semibold mt-0.5">${t.modelo} ${t.serie ? "· " + t.serie : ""} ${t.capacidad_tanque ? "· " + t.capacidad_tanque + " L" : ""}</span>
